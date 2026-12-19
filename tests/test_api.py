@@ -1,0 +1,135 @@
+import os
+import tempfile
+import io
+
+os.environ["SAYO_DATA"] = tempfile.mkdtemp()
+from fastapi.testclient import TestClient
+from apps.api.main import app, api
+from apps.api.engine import generate, quantities, impact, options, Model
+from PIL import Image
+import pytest
+
+
+def test_flow():
+    a, b = [TestClient(app, headers={"x-sayo": "1"}) for _ in range(2)]
+    for i, c in enumerate([a, b]):
+        login = dict(email=f"m{i}@example.org", password="fictional only")
+        assert c.post(
+            api + "/register", json=dict(**login, name="Test", role="Engineer")
+        ).is_success
+        assert c.post(api + "/logout").is_success
+        assert c.get(api + "/me").status_code == 401
+        assert c.post(api + "/login", json=login).is_success
+    assert a.post(
+        api + "/profile",
+        json={"name": "Test", "properties": [{"name": "Villa"}], "public": True},
+    ).is_success
+    assert b.get(api + "/directory").json()[0]["properties"][0]["name"] == "Villa"
+    assert a.post(api + "/cert", files={"file": ("bad.pdf", b"no")}).status_code == 400
+    buf = io.BytesIO()
+    Image.new("RGB", (2, 2)).save(buf, "PNG")
+    assert a.post(
+        api + "/cert", files={"file": ("../../x.png", buf.getvalue())}
+    ).is_success
+    cert = api + "/cert/" + a.get(api + "/me").json()["certs"][0]["id"]
+    assert b.get(cert).status_code == 404 and a.get(cert).content == buf.getvalue()
+    path = api + "/projects"
+    key = a.post(
+        path, json=dict(name="Test", width=9.144, depth=15.24, floors=2, variant=0)
+    ).json()["id"]
+    path += "/" + key
+    assert b.get(path).status_code == 404
+    m = a.get(path).json()["model"]
+    room = next(i["id"] for i in m["items"] if i["name"] == "Kitchen")
+    opts = a.get(path + "/options/" + room).json()
+    for o, expected in [(opts[-1], 409), (opts[0], 200), (opts[0], 409)]:
+        payload = dict(model=o["model"], revision=1, approve=True)
+        assert b.post(path + "/review", json=payload).status_code == 404
+        assert a.post(path + "/review", json=payload).status_code == expected
+    assert a.get(path).json()["revision"] == 2
+    assert a.get(path + "/report.pdf").content.startswith(b"%PDF")
+    assert TestClient(app).post(api + "/logout").status_code == 403
+
+
+def test_calc():
+    m = generate(9.144, 15.24, 1, 0)
+    q = quantities(m)
+    assert q["q"]["Column"] == 0.3675 and q["q"]["Floor"] == pytest.approx(
+        8.044 * 14.14
+    )
+    assert sum(q["mix"]) == pytest.approx(0.3675 * 1.54 * 1.05, abs=0.00002)
+    assert q["bricks"] == 17682
+    assert q["total"] == "276318.99" or float(q["total"]) == pytest.approx(
+        276319, abs=0.1
+    )
+    r = options(m, next(i.id for i in m.items if i.name == "Kitchen"))
+    assert len(r[0]["report"]["work"]) == 3 and r[0]["report"]["days"] == 2
+    assert r[-1]["report"]["conflicts"]
+    n = m.model_copy(deep=True)
+    n.items.pop()
+    assert impact(m, n)["blocked"]
+    n.items[0].w += 0.1
+    with pytest.raises(ValueError):
+        Model.model_validate(n.model_dump())
+
+
+def test_wall():
+    m = Model(
+        width=5, depth=5, items=[dict(name="W", kind="Wall", x=0, y=0, w=4, h=0.2)]
+    )
+    from apps.api.engine import Element
+
+    m.items.append(
+        Element(name="D", kind="Door", parent=m.items[0].id, x=1, y=0, w=1, h=0.2)
+    )
+    assert quantities(m)["q"]["Wall"] == 1.98
+
+
+def test_account():
+    c = TestClient(app, headers={"x-sayo": "1"})
+    data = {"email": "private@example.test", "password": "a long secret"}
+    c.post(api + "/register", json={**data, "name": "Owner", "role": "Administrator"})
+    assert c.get(api + "/export").json()["email"] == data["email"]
+    assert (
+        c.post(api + "/account", json={"password": "bad", "delete": True}).status_code
+        == 403
+    )
+    assert c.post(
+        api + "/account",
+        json={"password": data["password"], "newPassword": "another secret"},
+    ).is_success
+    assert c.post(api + "/login", json=data).status_code == 401
+    assert c.post(
+        api + "/account", json={"password": "another secret", "delete": True}
+    ).is_success
+    assert c.get(api + "/me").status_code == 401
+
+
+def test_brief():
+    from apps.api.brief import parse
+
+    assert parse("30 by 50 feet G+1 three bedrooms 35 lakh") == dict(
+        width=30, depth=50, unit="ft", floors=2, bedrooms=3, budget=3500000
+    )
+    assert parse("guess dimensions") == {}
+
+
+def test_variants():
+    for v in range(3):
+        m = generate(30 * 0.3048, 50 * 0.3048, 1, v)
+        assert len([i for i in m.items if i.kind == "Room"]) == 9
+    with pytest.raises(ValueError):
+        generate(3, 4, 1, 0)
+
+
+def test_dependency():
+    m = generate(9.144, 15.24, 1, 0)
+    n = m.model_copy(deep=True)
+    room = next(i for i in n.items if i.name == "Kitchen")
+    room.name = "Pantry"
+    r = impact(m, n)
+    assert len(r["details"]) == 4 and not r["work"]
+    o = options(m, room.id)[0]["report"]
+    assert (
+        o["lost"]["Pipe"] == pytest.approx(3.531333) and o["replacement"] == "1130.03"
+    )
