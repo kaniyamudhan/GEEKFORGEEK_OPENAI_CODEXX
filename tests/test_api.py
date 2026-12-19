@@ -193,3 +193,99 @@ def test_ledger():
     data = a.get(path).json()
     assert data["stock"]["Pipe m"] == "1.5" and data["spent"] == 2503
     assert len(a.get(api + "/export").json()["site"]) == 2
+
+
+def test_full_catalog():
+    from apps.api.templates import catalog, layout
+
+    assert len(catalog()) >= 20
+    for d in catalog():
+        m = layout(d["id"], d["width"], d["depth"], d["floors"])
+        assert len(m.boundary) >= 4
+        assert quantities(m)["q"]["Floor"] == d["area"]
+
+
+def test_polygon_area_and_overlap():
+    from apps.api.engine import Element
+
+    a = Element(
+        kind="Room",
+        x=0,
+        y=0,
+        w=4,
+        h=4,
+        name="Living",
+        profile=[(0, 0), (1, 0), (1, 0.5), (0.5, 0.5), (0.5, 1), (0, 1)],
+    )
+    b = Element(kind="Room", x=2, y=2, w=2, h=2, name="Bedroom 2")
+    m = Model(width=5, depth=5, items=[a, b])
+    assert a.shape.area == 12 and quantities(m)["q"]["Floor"] == 16
+    b.x -= 0.1
+    with pytest.raises(ValueError, match="Living and Bedroom 2 overlap by 0.2"):
+        Model.model_validate(m.model_dump())
+    with pytest.raises(ValueError, match="crosses"):
+        Model(width=5, depth=5, items=[], boundary=[(0, 0), (4, 4), (4, 0), (0, 4)])
+    m = Model(width=5, depth=5, items=[], floors=2)
+    assert len(m.levels) == 2
+
+
+def test_project_lifecycle():
+    a, b = [TestClient(app, headers={"x-sayo": "1"}) for _ in range(2)]
+    for j, c in enumerate([a, b]):
+        c.post(
+            api + "/register",
+            json=dict(
+                name="Test",
+                role="Engineer",
+                password="only for test",
+                email=f"manage{j}@example.test",
+            ),
+        ).raise_for_status()
+    path = (
+        api
+        + "/projects/"
+        + a.post(
+            api + "/projects",
+            json=dict(
+                name="Duplex", width=12.4, depth=16.6, variant=-1, floors=2, template=0
+            ),
+        ).json()["id"]
+    )
+    m = a.get(path).json()["model"]
+    for action in ("edit", "Trash", "purge", "duplicate", "Completed", "favourite"):
+        assert b.post(path + "/manage", json=dict(action=action)).status_code == 404
+    for action in (
+        "favourite",
+        "duplicate",
+        "Archived",
+        "Active",
+        "Completed",
+        "Trash",
+    ):
+        a.post(path + "/manage", json=dict(action=action)).raise_for_status()
+    assert a.get(path).status_code == 409
+    assert a.post(path + "/manage", json={"action": "purge"}).status_code == 409
+    a.post(path + "/manage", json={"action": "Active"}).raise_for_status()
+    assert a.get(path).json()["model"] == m
+    a.post(path + "/manage", json={"action": "Trash"}).raise_for_status()
+    a.post(
+        path + "/manage", json={"action": "purge", "confirm": "Duplex"}
+    ).raise_for_status()
+    assert a.get(path).status_code == 404
+
+
+def test_floor_sizing_and_protection():
+    from apps.api.templates import layout
+
+    m = layout(0, 12.4, 16.6, 2)
+    n = m.model_copy(deep=True)
+    n.levels[0].height = 3.6
+    assert impact(m, n)["protected"]
+    assert quantities(n)["q"]["Wall"] > quantities(m)["q"]["Wall"]
+    opts = options(m, next(i.id for i in m.items if i.name == "Kitchen"))
+    assert len(opts) >= 2
+    assert not any(o["report"]["collisions"] for o in opts)
+    m.levels[0].locked = True
+    n = m.model_copy(deep=True)
+    n.items[0].name = "Modified"
+    assert impact(m, n)["blocked"]

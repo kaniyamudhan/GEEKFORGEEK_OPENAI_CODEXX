@@ -38,9 +38,9 @@ def config(conn, _):
 
 with db.begin() as c:
     version = c.connection.execute("pragma user_version").fetchone()[0]
-    if version > 2:
+    if version > 3:
         raise RuntimeError("Unsupported database version")
-    for revision in range(version + 1, 3):
+    for revision in range(version + 1, 4):
         script = Path(__file__).with_name(f"{revision:03d}.sql").read_text()
         c.connection.executescript("BEGIN;" + script + "COMMIT;")
 app = FastAPI()
@@ -206,7 +206,9 @@ def me(u=auth):
             .mappings()
             .all(),
             projects=query(
-                c, "select * from projects where owner=:u order by rowid desc", u=u
+                c,
+                "select * from projects where owner=:u order by modified desc,rowid desc",
+                u=u,
             )
             .mappings()
             .all(),
@@ -286,7 +288,9 @@ class Project(Strict):
     budget: int = Field(ge=0, le=10**12, default=3500000)
     width: float = Field(ge=2, le=100)
     depth: float = Field(ge=2, le=100)
-    floors: int = Field(ge=1, le=3)
+    floors: int = Field(ge=1, le=8)
+    model: Model | None = None
+    template: int | None = None
     variant: int = Field(ge=-1, le=2)
     bedrooms: int = Field(default=3, ge=1, le=5)
 
@@ -295,17 +299,21 @@ class Project(Strict):
 def create(p: Project, u=auth):
     key = uid()
     try:
-        m = (
+        m = p.model or (
             generate(p.width, p.depth, p.floors, p.variant, p.bedrooms)
             if p.variant >= 0
             else Model(width=p.width, depth=p.depth, floors=p.floors, items=[])
         )
+        if p.template is not None:
+            from .templates import layout
+
+            m = layout(p.template, p.width, p.depth, p.floors)
     except ValueError as e:
         fail(str(e))
     with db.begin() as c:
         query(
             c,
-            "insert into projects values(:i,:u,:n,:l,:b,1)",
+            "insert into projects(id,owner,name,location,budget,revision,modified) values(:i,:u,:n,:l,:b,1,CURRENT_TIMESTAMP)",
             i=key,
             u=u,
             n=p.name,
@@ -325,6 +333,8 @@ def load(c, key, u, rev=None):
     p = query(
         c, "select * from projects where id=:i and owner=:u", i=key, u=u
     ).mappings().first() or fail(code=404)
+    if p.status == "Trash":
+        fail("Restore this project from Trash first", 409)
     r = query(
         c,
         "select * from revisions where project=:i and revision=:r",
@@ -406,7 +416,12 @@ def report(key: str, u=auth):
         f"Revision {p['revision']}   {p['created']} UTC   /   Preliminary - professional review required",
         "Illustrative rates in INR   /   Schedule assumes two rework items per day",
         "Scope: room finishes, walls, columns and direct service runs only.",
-        "Quantity rule v1   /   SI   /   See ENGINEERING_ASSUMPTIONS.md",
+        (
+            "Quantity rule v2"
+            if not p["report"] or "collisions" in p["report"]
+            else "Quantity rule v1"
+        )
+        + "   /   SI   /   See ENGINEERING_ASSUMPTIONS.md",
     ]
     for k, v in r["after"]["q"].items():
         lines.append(
@@ -592,6 +607,88 @@ def log_site(key: str, e: Entry, u=auth):
             q=str(e.quantity),
             a=amount,
         )
+
+
+class Manage(Strict):
+    action: str
+    name: str = Field(default="", max_length=120)
+    location: str = Field(default="", max_length=150)
+    budget: int = Field(default=0, ge=0, le=10**12)
+    confirm: str = ""
+
+
+@app.post(api + "/projects/{key}/manage")
+def manage(key: str, d: Manage, u=auth):
+    with db.begin() as c:
+        p = query(
+            c, "select * from projects where id=:k and owner=:u", k=key, u=u
+        ).mappings().first() or fail(code=404)
+        if d.action == "purge":
+            if p.status != "Trash" or d.confirm != p.name:
+                fail("Move to Trash and confirm the exact name", 409)
+            query(
+                c,
+                "delete from projects where id=:k and owner=:u and status='Trash'",
+                k=key,
+                u=u,
+            )
+        elif d.action == "Active" or (
+            p.status != "Trash" and d.action in ("Archived", "Trash", "Completed")
+        ):
+            query(
+                c,
+                "update projects set status=:s where id=:k and owner=:u",
+                s=d.action,
+                k=key,
+                u=u,
+            )
+        elif p.status == "Trash":
+            fail("Restore project first", 409)
+        elif d.action == "edit" and d.name.strip():
+            query(
+                c,
+                "update projects set name=:n, location=:l,budget=:b where id=:k and owner=:u",
+                n=d.name,
+                l=d.location,
+                b=d.budget,
+                k=key,
+                u=u,
+            )
+        elif d.action == "favourite":
+            query(
+                c,
+                "update projects set favourite=1-favourite where id=:k and owner=:u",
+                k=key,
+                u=u,
+            )
+        elif d.action == "duplicate":
+            new = uid()
+            query(
+                c,
+                "insert into projects(id,owner,name,location,budget,revision,modified) values(:k,:u,:n,:l,:b,1,CURRENT_TIMESTAMP)",
+                k=new,
+                u=u,
+                n=p.name[:112] + " · Copy",
+                l=p.location,
+                b=p.budget,
+            )
+            query(
+                c,
+                "insert into revisions(project,revision,model,report) select :n,1,model,'{}' from revisions where project=:k and revision=:r",
+                n=new,
+                k=key,
+                r=p.revision,
+            )
+            return {"id": new}
+        else:
+            fail("Invalid project action")
+
+
+@app.get(api + "/templates")
+def library(u=auth):
+    from .templates import catalog
+
+    return catalog()
 
 
 app.mount(

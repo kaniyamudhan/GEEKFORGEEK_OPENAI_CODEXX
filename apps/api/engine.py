@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, box, Polygon
 from shapely.ops import unary_union
 from .network import networks
 
@@ -34,6 +34,8 @@ class Element(Strict):
         "Sofa",
         "Table",
         "Counter",
+        "Asset",
+        "Stair",
     ]
     name: str = Field(min_length=1, max_length=50)
     x: float
@@ -45,11 +47,31 @@ class Element(Strict):
         "Planned", "Approved", "Procured", "In progress", "Completed", "Field verified"
     ] = "Planned"
     color: str = Field(default="#c99d71", pattern="^#[0-9a-fA-F]{6}$")
-    floor: int = Field(default=0, ge=0, le=2)
+    floor: int = Field(default=0, ge=0, le=7)
+    asset: str = Field(default="", max_length=45)
+    finish: Literal["Default", "Oak", "Tile", "Fabric", "Stone", "Metal", "Paint"] = (
+        "Default"
+    )
+    height: float = Field(default=1, ge=0.01, le=8)
+    rotation: Literal[0, 90, 180, 270] = 0
+    profile: list[tuple[float, float]] = Field(default_factory=list, max_length=100)
+    diameter: float = Field(default=0.055, ge=0.005, le=0.6)
+    rise: float = Field(default=0, ge=-1, le=10)
 
     @model_validator(mode="after")
     def check(self):
         UUID(self.id)
+        if self.profile:
+            if (
+                self.kind not in ("Room", "Asset")
+                or len(self.profile) < 3
+                or any(not (0 <= x <= 1 and 0 <= y <= 1) for x, y in self.profile)
+                or not self.shape.is_valid
+                or self.shape.area < 0.001
+            ):
+                raise ValueError(
+                    "Use a closed, non-crossing profile with at least three corners"
+                )
         if self.kind in services:
             if self.length < 0.01:
                 raise ValueError("Service too short")
@@ -63,6 +85,10 @@ class Element(Strict):
 
     @property
     def shape(self):
+        if self.profile:
+            return Polygon(
+                [(self.x + u * self.w, self.y + v * self.h) for u, v in self.profile]
+            )
         return (
             LineString([(self.x, self.y), (self.x + self.w, self.y + self.h)])
             if self.kind in services
@@ -82,11 +108,22 @@ rates = {
 }
 
 
+class Level(Strict):
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=50)
+    height: float = Field(default=3.2, ge=2.7, le=6)
+    slab: float = Field(default=0.2, ge=0.08, le=0.45)
+    locked: bool = False
+
+
 class Model(Strict):
     schemaVersion: Literal[1] = 1
     width: float = Field(ge=2, le=100)
     depth: float = Field(ge=2, le=100)
-    floors: int = Field(default=1, ge=1, le=3)
+    floors: int = Field(default=1, ge=1, le=8)
+    levels: list[Level] = Field(default_factory=list, max_length=8)
+    boundary: list[tuple[float, float]] = Field(default_factory=list, max_length=100)
+    base: float = Field(default=0, ge=-30, le=30)
     items: list[Element] = Field(max_length=400)
     rates: dict[str, float] = Field(default_factory=lambda: rates.copy())
     waste: float = Field(default=5, ge=0, le=100)
@@ -103,11 +140,32 @@ class Model(Strict):
         index = {i.id: i for i in self.items}
         if len(index) != len(self.items):
             raise ValueError("Repeated ID")
+        if not self.levels:
+            self.levels = [
+                Level(id=f"level-{f}", name=f"Floor {f}" if f else "Ground")
+                for f in range(self.floors)
+            ]
+        if (
+            len(self.levels) != self.floors
+            or len(set(level_info.id for level_info in self.levels)) != self.floors
+        ):
+            raise ValueError("Check floor count and unique floor IDs")
         plot = box(-1e-6, -1e-6, self.width + 1e-6, self.depth + 1e-6)
+        if self.boundary:
+            if len(self.boundary) < 3:
+                raise ValueError("Plot needs at least three corners")
+            ring = Polygon(self.boundary)
+            if not ring.is_valid or ring.area < 1 or not plot.covers(ring):
+                raise ValueError(
+                    "Boundary crosses itself, leaves the site or encloses less than 1 m². Move or remove a corner."
+                )
+            plot = ring.buffer(1e-6)
         seen = []
         for i in self.items:
             if not plot.covers(i.shape) or i.floor >= self.floors:
-                raise ValueError(i.name + " outside plot or floor")
+                raise ValueError(
+                    f"{i.name} leaves the plot or floor. Move it inside or enlarge the plot. |{i.id}"
+                )
             p = index.get(i.parent)
             if i.parent and (
                 not p
@@ -131,7 +189,10 @@ class Model(Strict):
                         and (j.kind == "Room") == (i.kind == "Room")
                         and j.shape.intersection(i.shape).area > 1e-6
                     ):
-                        raise ValueError("Overlap at " + i.name)
+                        amount = j.shape.intersection(i.shape).area
+                        raise ValueError(
+                            f"{j.name} and {i.name} overlap by {amount:.5g} m² on {self.levels[i.floor].name}. Move or resize one to the shared edge, or undo. |{j.id}|{i.id}"
+                        )
                 seen.append(i)
         return self
 
@@ -264,9 +325,10 @@ def quantities(m):
         def area(kind):
             return unary_union([i.shape for i in level if i.kind == kind]).area
 
+        H = m.levels[f].height - m.levels[min(f + 1, m.floors - 1)].slab
         q["Floor"] += area("Room")
-        q["Column"] += area("Column") * 3
-        q["Wall"] += 3 * area("Wall") - 2.1 * area("Door") - 1.2 * area("Window")
+        q["Column"] += area("Column") * H
+        q["Wall"] += H * area("Wall") - 2.1 * area("Door") - 1.2 * area("Window")
         for i in level:
             if i.kind in services:
                 q[i.kind] += i.length
@@ -286,6 +348,19 @@ def impact(old, new):
     a = {i.id: i for i in old.items}
     b = {i.id: i for i in new.items}
     changed = {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+
+    def physical(m, i):
+        level_info = m.levels[i.floor]
+        return (
+            round(m.base + sum(x.height for x in m.levels[: i.floor]), 6),
+            level_info.height,
+            level_info.slab,
+        )
+
+    shifted = {
+        k for k in a.keys() & b.keys() if physical(old, a[k]) != physical(new, b[k])
+    }
+    changed |= shifted
     groups, links = networks(new)
     _, old_links = networks(old)
     affected = changed.copy()
@@ -317,11 +392,21 @@ def impact(old, new):
         )
         and (
             k not in b
+            or k in shifted
             or a[k].model_dump(exclude={"state"}) != b[k].model_dump(exclude={"state"})
             or b[k].state == "Planned"
             or a[k].state == "Field verified"
         )
     ]
+    for f, level_info in enumerate(old.levels):
+        if level_info.locked and (
+            f >= new.floors
+            or level_info.id != new.levels[f].id
+            or level_info.height != new.levels[f].height
+            or level_info.slab != new.levels[f].slab
+            or any(i.id in changed for i in old.items + new.items if i.floor == f)
+        ):
+            protected.append(level_info.id)
     work = []
     purchased = []
     details = []
@@ -338,6 +423,7 @@ def impact(old, new):
         )
         if k in a and (
             k not in b
+            or k in shifted
             or i.model_dump(exclude={"state", "name", "color"})
             != b[k].model_dump(exclude={"state", "name", "color"})
         ):
@@ -346,6 +432,24 @@ def impact(old, new):
             if i.state == "Procured":
                 purchased.append(k)
         details.append(dict(id=k, name=i.name, action=action, state=i.state))
+    collisions = []
+    fixtures = [
+        i
+        for i in new.items
+        if i.kind in ("Asset", "Sofa", "Bed", "Table", "Counter", "Stair")
+    ]
+    for i in fixtures:
+        for j in new.items:
+            if (
+                i.floor != j.floor
+                or i.id == j.id
+                or j.kind in services + openings + ("Room",)
+            ):
+                continue
+            if j.kind not in ("Wall", "Column") and j.id < i.id:
+                continue
+            if i.shape.intersection(j.shape).area > 1e-5:
+                collisions.append([i.id, j.id])
     before = quantities(old)
     after = quantities(new)
     delta = D(after["total"]) - D(before["total"])
@@ -361,6 +465,7 @@ def impact(old, new):
         for j, k in enumerate(sorted(work))
     ]
     return dict(
+        collisions=collisions,
         networks=groups,
         tasks=tasks,
         lost=lost,
@@ -391,7 +496,7 @@ def options(m, key):
         if i.kind == "Room"
         and i.floor == room.floor
         and i.id != key
-        and abs(i.w - room.w) + abs(i.h - room.h) < 1e-5
+        and not any(e.kind == "Stair" and e.parent in (key, i.id) for e in m.items)
     ][:16]:
         data = m.model_dump()
         for i in data["items"]:
@@ -400,11 +505,36 @@ def options(m, key):
                     u, v = ("w", "h") if i["kind"] in services else ("x", "y")
                     i[u] += dst.x - src.x
                     i[v] += dst.y - src.y
+                    if i["id"] == src.id:
+                        i.update(w=dst.w, h=dst.h, profile=dst.profile)
+                    elif (
+                        i["kind"] not in services
+                        and abs(src.w - dst.w) + abs(src.h - dst.h) > 1e-5
+                    ):
+                        for axis, size in (("x", "w"), ("y", "h")):
+                            origin = getattr(dst, axis)
+                            i[axis] = min(
+                                i[axis], origin + getattr(dst, size) - i[size] - 0.12
+                            )
         try:
             candidate = Model.model_validate(data)
         except ValueError:
             continue
+        zones = {
+            i.id: i.shape.buffer(1e-6)
+            for i in candidate.items
+            if i.id in (key, other.id)
+        }
+        if any(
+            i.parent in zones
+            and i.kind not in services
+            and not zones[i.parent].covers(i.shape)
+            for i in candidate.items
+        ):
+            continue
         result = impact(m, candidate)
+        if result["collisions"]:
+            continue
         out.append(dict(name=other.name, model=candidate, report=result))
     return sorted(
         out,
