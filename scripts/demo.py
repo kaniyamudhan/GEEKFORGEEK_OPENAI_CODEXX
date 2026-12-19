@@ -15,6 +15,7 @@ from apps.api.main import (
     db,
     query,
 )
+
 target = Path(os.environ["SAYO_DATA"])
 
 if (target / "access.txt").exists():

@@ -5,13 +5,25 @@ import { type View, service, opening, color } from "./model";
 export default function Scene({ model, items, selected, select, marks }: View) {
   const ref = useRef<HTMLDivElement>(null),
     cameraState = useRef<number[]>([]);
+  const renderer = useRef<T.WebGLRenderer | null>(null);
+  useEffect(
+    () => () => {
+      renderer.current?.dispose();
+      renderer.current?.forceContextLoss();
+      renderer.current = null;
+    },
+    [],
+  );
   const [error, setError] = useState(false),
     [cut, setCut] = useState(true);
   useEffect(() => {
     const el = ref.current!;
     let r: T.WebGLRenderer;
     try {
-      r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      r = renderer.current ??= new T.WebGLRenderer({
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
     } catch {
       setError(true);
       return;
@@ -155,7 +167,7 @@ export default function Scene({ model, items, selected, select, marks }: View) {
           o.material.dispose();
         }
       });
-      r.dispose();
+      r.renderLists.dispose();
       r.domElement.remove();
     };
   }, [model, items, selected, cut, marks]);

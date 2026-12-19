@@ -33,6 +33,7 @@ import {
   stage,
   service,
 } from "./model";
+import Site from "./Site";
 import Plan from "./Plan";
 const Three = lazy(() => import("./Three"));
 const tools = {
@@ -253,6 +254,22 @@ export default function Studio({
           <Box />
           3D
         </button>
+        <button
+          onClick={() => {
+            const canvas =
+              document.querySelector<HTMLCanvasElement>(".viewport canvas");
+            if (canvas) {
+              const anchor = document.createElement("a");
+              anchor.href = canvas.toDataURL();
+              anchor.download =
+                "SAYO-study-R" + p.revision + "-floor" + floor + ".png";
+              anchor.click();
+            }
+          }}
+        >
+          <Download />
+          PNG
+        </button>
         <button className="primary" onClick={() => open("Impact")}>
           Review changes
         </button>
@@ -354,7 +371,7 @@ export default function Studio({
         </section>
         <aside>
           <div className="tabs">
-            {["Design", "Kalavai", "Impact"].map((t) => (
+            {["Design", "Kalavai", "Impact", "Site"].map((t) => (
               <button
                 key={t}
                 className={t === tab ? "active" : ""}
@@ -454,6 +471,48 @@ export default function Studio({
                       </select>
                     </label>
                   )}
+                  {service(item) && (
+                    <button
+                      className="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          const path = await request<number[][]>(
+                            "/route/" + item.id,
+                            m,
+                          );
+                          if (path.length === 2) {
+                            warn("Direct path is clear of columns.");
+                            return;
+                          }
+                          const segments = path.slice(1).map(([ex, ey], j) => {
+                            const [x, y] = path[j],
+                              last = j === path.length - 2;
+                            return {
+                              ...item,
+                              x,
+                              y,
+                              w: ex - x,
+                              h: ey - y,
+                              parent: last ? item.parent : null,
+                              id: last ? item.id : crypto.randomUUID(),
+                              state: last ? item.state : "Planned",
+                            };
+                          });
+                          edit({
+                            ...m,
+                            items: [
+                              ...m.items.filter((i) => i.id !== item.id),
+                              ...segments,
+                            ],
+                          });
+                          open("Impact");
+                        })
+                      }
+                    >
+                      Route around columns
+                    </button>
+                  )}
                   {[0, 4].includes(stage(item)) && (
                     <label>
                       Finish
@@ -507,6 +566,20 @@ export default function Studio({
                   </select>
                 </label>
               )}
+              <h3>Service connections</h3>
+              {r?.networks
+                .filter((n) => n.floor === floor)
+                .map((n) => (
+                  <p key={n.kind}>
+                    {n.kind} · {n.nodes} endpoints · {n.junctions} joints ·{" "}
+                    {n.components > 1
+                      ? n.components + " separate networks"
+                      : "connected"}
+                  </p>
+                ))}
+              <small>
+                Join runs at a shared endpoint. Crossings do not connect.
+              </small>
               <h3>Construction</h3>
               {states.map((s) => (
                 <div className="row" key={s}>
@@ -516,6 +589,7 @@ export default function Studio({
               ))}
             </>
           )}
+          {tab === "Site" && <Site project={p} />}
           {tab === "Kalavai" && (
             <>
               <h3>Bill of quantities</h3>
@@ -593,11 +667,14 @@ export default function Studio({
                   className="primary"
                   disabled={busy}
                   onClick={() =>
-                    run(async () =>
-                      options(
-                        await request<Option[]>(path + "/options/" + room.id),
-                      ),
-                    )
+                    run(async () => {
+                      const candidates = await request<Option[]>(
+                        path + "/options/" + room.id,
+                      );
+                      if (!candidates.length)
+                        warn("No equal-sized room on this level.");
+                      options(candidates);
+                    })
                   }
                 >
                   Compare moves · {room.name}

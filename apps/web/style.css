@@ -449,3 +449,10 @@ aside .tabs {
     flex-wrap: wrap;
   }
 }
+aside .tabs button {
+  padding: 8px 3px;
+  font-size: 12px;
+}
+aside {
+  overflow-wrap: anywhere;
+}

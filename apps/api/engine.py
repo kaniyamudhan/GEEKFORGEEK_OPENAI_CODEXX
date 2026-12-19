@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
+from .network import networks
 
 
 def uid():
@@ -285,9 +286,14 @@ def impact(old, new):
     a = {i.id: i for i in old.items}
     b = {i.id: i for i in new.items}
     changed = {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+    groups, links = networks(new)
+    _, old_links = networks(old)
     affected = changed.copy()
     while True:
         more = {i.id for i in old.items + new.items if i.parent in affected} - affected
+        more.update(
+            n for k in affected for n in links[k] + old_links[k] if n not in affected
+        )
         if not more:
             break
         affected.update(more)
@@ -355,6 +361,7 @@ def impact(old, new):
         for j, k in enumerate(sorted(work))
     ]
     return dict(
+        networks=groups,
         tasks=tasks,
         lost=lost,
         replacement=replacement,

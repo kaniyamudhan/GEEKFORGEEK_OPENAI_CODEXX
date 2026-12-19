@@ -22,6 +22,13 @@ export type Model = {
   waste: number;
 };
 export type Impact = {
+  networks: {
+    floor: number;
+    kind: string;
+    nodes: number;
+    components: number;
+    junctions: number;
+  }[];
   replacement: string;
   tasks: { day: number; element: string; task: string }[];
   details: { id: string; name: string; action: string; state: string }[];

@@ -19,6 +19,8 @@ from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import create_engine, event, text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .site import Entry, ledger
+from decimal import ROUND_HALF_UP
 from .engine import Model, Strict, generate, impact, options, uid
 
 root = Path(__file__).resolve().parents[2]
@@ -35,7 +37,12 @@ def config(conn, _):
 
 
 with db.begin() as c:
-    c.connection.executescript(Path(__file__).with_name("001.sql").read_text())
+    version = c.connection.execute("pragma user_version").fetchone()[0]
+    if version > 2:
+        raise RuntimeError("Unsupported database version")
+    for revision in range(version + 1, 3):
+        script = Path(__file__).with_name(f"{revision:03d}.sql").read_text()
+        c.connection.executescript("BEGIN;" + script + "COMMIT;")
 app = FastAPI()
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -481,6 +488,14 @@ def export(u=auth):
 
     data = me(u)
     with db.connect() as c:
+        data["site"] = [
+            dict(r)
+            for r in query(
+                c,
+                "select * from site_entries where project in (select id from projects where owner=:u)",
+                u=u,
+            ).mappings()
+        ]
         data["email"] = query(c, "select email from users where id=:u", u=u).scalar()
         data["projects"] = [
             dict(
@@ -524,6 +539,59 @@ def brief(body: Brief, u=auth):
     from .brief import parse
 
     return parse(body.text)
+
+
+@app.post(api + "/route/{key}")
+def route_service(key: str, m: Model, u=auth):
+    from .network import route
+
+    try:
+        return route(m, key)
+    except ValueError as e:
+        fail(str(e))
+
+
+@app.get(api + "/projects/{key}/site")
+def site(key: str, u=auth):
+    with db.connect() as c:
+        p = load(c, key, u)
+        rows = [
+            dict(r)
+            for r in query(
+                c,
+                "select * from site_entries where project=:p order by day desc,rowid desc",
+                p=key,
+            ).mappings()
+        ]
+        return ledger(rows, p["budget"])
+
+
+@app.post(api + "/projects/{key}/site")
+def log_site(key: str, e: Entry, u=auth):
+    with db.begin() as c:
+        p = load(c, key, u)
+        if p["revision"] != e.revision:
+            fail("Refresh project before adding a record", 409)
+        amount = (
+            int((100 * e.quantity * e.rate).to_integral_value(rounding=ROUND_HALF_UP))
+            if e.kind in ("Receipt", "Labour", "Expense", "Client payment")
+            else 0
+        )
+        if amount > 10**14:
+            fail("Amount too large")
+        query(
+            c,
+            "insert into site_entries(id,project,revision,day,kind,label,note,quantity,amount) values(:i,:p,:r,:d,:k,:l,:n,:q,:a)",
+            i=uid(),
+            p=key,
+            r=e.revision,
+            d=e.day.isoformat(),
+            k=e.kind,
+            l=e.label,
+            n=e.note,
+            q=str(e.quantity),
+            a=amount,
+        )
 
 
 app.mount(

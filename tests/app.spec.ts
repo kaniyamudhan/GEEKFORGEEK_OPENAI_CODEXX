@@ -48,9 +48,17 @@ test("engineer change workflow", async ({ page: p }) => {
   await click("Create project");
   await p.locator("canvas").waitFor();
   await shot("studio");
+  const start = Date.now();
   await click("3D");
   await p.locator("canvas[data-engine]").waitFor({ timeout: 8000 });
-  await p.waitForTimeout(700);
+  await p.waitForFunction(() => {
+    const c = document.querySelector<HTMLCanvasElement>("canvas[data-engine]");
+    return c && c.width > 300 && c.toDataURL().length > 10000;
+  });
+  console.log(
+    "First rendered 3D view including chunk and click (ms)",
+    Date.now() - start,
+  );
   await shot("three");
   await click("Kalavai");
   await p.getByText("Bill of quantities").waitFor();
@@ -75,6 +83,12 @@ test("engineer change workflow", async ({ page: p }) => {
   await p.getByText("R2 · Saved").waitFor();
   await p.setViewportSize({ width: 390, height: 844 });
   await shot("mobile");
+  await click("Site");
+  await p.getByLabel("Entry type").selectOption("Expense");
+  await fill("Title", "Excavator");
+  await fill("Rate · INR", "750.50");
+  await click("Record entry");
+  await expect(p.getByText(/Costs ₹750.50/)).toBeVisible();
   expect(problems).toEqual([]);
 });
 test("draw and drag", async ({ page: p }) => {

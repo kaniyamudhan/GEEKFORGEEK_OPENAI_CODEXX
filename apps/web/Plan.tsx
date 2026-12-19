@@ -83,7 +83,11 @@ export default function Plan({
       name: tool,
       id: crypto.randomUUID(),
       state: "Planned",
-      parent: host?.id || null,
+      parent:
+        ["Door", "Window"].includes(tool) ||
+        (tool !== "Column" && host?.kind === "Room")
+          ? host?.id || null
+          : null,
       floor: Number(ref.current!.dataset.floor),
       color: tool === "Room" ? "#f8efdf" : "#cda576",
     };

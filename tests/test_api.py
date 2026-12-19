@@ -59,9 +59,7 @@ def test_calc():
     )
     assert sum(q["mix"]) == pytest.approx(0.3675 * 1.54 * 1.05, abs=0.00002)
     assert q["bricks"] == 17682
-    assert q["total"] == "276318.99" or float(q["total"]) == pytest.approx(
-        276319, abs=0.1
-    )
+    assert q["total"] == "276318.99"
     r = options(m, next(i.id for i in m.items if i.name == "Kitchen"))
     assert len(r[0]["report"]["work"]) == 3 and r[0]["report"]["days"] == 2
     assert r[-1]["report"]["conflicts"]
@@ -133,3 +131,65 @@ def test_dependency():
     assert (
         o["lost"]["Pipe"] == pytest.approx(3.531333) and o["replacement"] == "1130.03"
     )
+
+
+def test_route_and_connectivity():
+    from apps.api.network import networks, route
+    from apps.api.engine import Element
+    from shapely.geometry import LineString
+
+    m = Model(
+        width=10,
+        depth=10,
+        items=[
+            dict(kind="Column", name="Pier", x=4, y=4, w=2, h=2),
+            dict(kind="Wire", name="Wire", x=1, y=5, w=8, h=0),
+        ],
+    )
+    path = route(m, m.items[1].id)
+    assert len(path) == 4 and not LineString(path).intersects(m.items[0].shape)
+    assert impact(m, m)["conflicts"]
+    m.items.append(Element(kind="Wire", name="Wire 2", x=9, y=5, w=0, h=3))
+    assert networks(m)[0][0]["junctions"] == 1
+    n = m.model_copy(deep=True)
+    n.items[2].x = 8
+    assert networks(n)[0][0]["components"] == 2
+    assert len(impact(m, n)["details"]) == 2
+
+
+def test_ledger():
+    a, b = [TestClient(app, headers={"x-sayo": "1"}) for _ in range(2)]
+    for j, c in enumerate([a, b]):
+        c.post(
+            api + "/register",
+            json=dict(
+                name="Test",
+                role="Engineer",
+                password="only for test",
+                email=f"ledger{j}@example.test",
+            ),
+        ).raise_for_status()
+    path = (
+        api
+        + "/projects/"
+        + a.post(
+            api + "/projects",
+            json=dict(name="Plot", width=12, depth=14, variant=-1, floors=1),
+        ).json()["id"]
+        + "/site"
+    )
+    payload = dict(
+        day="2026-01-01",
+        kind="Receipt",
+        label="Pipe m",
+        quantity="2.5",
+        rate="10.01",
+        revision=1,
+    )
+    assert b.get(path).status_code == 404
+    assert b.post(path, json=payload).status_code == 404
+    a.post(path, json=payload).raise_for_status()
+    a.post(path, json=dict(payload, quantity="1", kind="Waste")).raise_for_status()
+    data = a.get(path).json()
+    assert data["stock"]["Pipe m"] == "1.5" and data["spent"] == 2503
+    assert len(a.get(api + "/export").json()["site"]) == 2
