@@ -133,3 +133,5 @@ Runtime JavaScript includes MIT components and Lucide under ISC with upstream Fe
 - tinyglobby 0.2.17 · MIT
 - typescript 7.1.2 · Apache-2.0
 - vite 8.4.4 · MIT
+
+See [the 2.0 asset inventory](ASSET_LICENSES.md) for procedural content. The upgrade introduced no additional packages.

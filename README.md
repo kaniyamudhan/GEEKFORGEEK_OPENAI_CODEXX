@@ -1,3 +1,9 @@
+# SAYO 2.0 · Local immersive upgrade
+
+Open [the studio](http://127.0.0.1:8173) after startup below. **Try demo** opens a fictional L-shaped duplex. Choose **3D → Exploded** to separate the storeys, or **Walk** to interact. Use **Projects → … → Move to Trash** for reversible deletion. **New project** includes 22 previews as well as legacy local rules. In Plan, use Products to place furnishings, Plot to draw a boundary and Measure to pick two points. Changes require **Review changes → Approve revision** for durable project persistence.
+
+See [updated demo](DEMO_GUIDE.md), [asset inventory](ASSET_LICENSES.md) and [scope and limitations](IMPLEMENTATION_STATUS.md). The prior example below uses a new project with the default 30 × 50 ft three-bay rule.
+
 # SAYO · Land to Living.
 
 A local construction design and change-review prototype. Imagine. Engineer. Build.

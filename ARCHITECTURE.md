@@ -1,3 +1,7 @@
+# 2.0 additions
+
+Migration 003 adds project lifecycle metadata to SQLite. The API keeps the v1 endpoint namespace, validates backwards-compatible design fields with defaults, and builds templates from apps/api/templates.py. Projects.tsx handles the catalogue of designs and project actions. Library.tsx holds product definitions and floor controls. Furnish.tsx evaluates placements. Plan.tsx uses the helpers in design.ts. Three.tsx owns WebGL resources, camera and HUD. building.ts constructs storey groups with view-only separation, meshes.ts builds procedural products and shared materials, and walk.ts runs the camera and interactions. The application still uses the original frameworks and lockfiles.
+
 # Architecture
 
 ```mermaid

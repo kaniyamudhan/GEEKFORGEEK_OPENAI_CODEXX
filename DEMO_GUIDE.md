@@ -1,3 +1,28 @@
+# SAYO 2.0 · Design it. Engineer it. Build it. Experience it.
+
+Use a fresh fictional account or Try demo. The new demo opens Courtyard duplex, an L-shaped design. The prior release's financial comparison below uses the three-bay rule on a 30 × 50 ft site. It gives different results from the new design.
+
+## Three-minute tour
+
+| Time | Screen actions and narration |
+|---|---|
+| 0–25 | Register or use Try demo. Choose Projects → New project → Courtyard duplex. “Every thumbnail comes from editable room geometry. We can change site dimensions and floor count before creation.” |
+| 25–55 | Create. Open Floors and inspect elevation and slab data. Select Living to inspect dimensions. Drag from Products into a clear area. Set its material and undo. “The draft is separate from the saved design.” |
+| 55–85 | Choose 3D, Exterior, Dollhouse and Exploded. Move Gap, then switch to X-ray. “All floors use real elevations. The extra separation exists only in the viewer.” |
+| 85–120 | Review changes → Compare moves · Kitchen. Choose a candidate and toggle View saved design. Show Kalavai and Impact. “This preliminary allowance includes installed work. Approval records the owner's design decision.” Approve a valid option and export the PDF. |
+| 120–135 | Play build. “These are visibility stages for the modeled elements.” Stop at Roof. |
+| 135–180 | Click Walk. Drag to look, click the door action, sit, turn on the TV, stand, then switch the lamp. Choose Teleport to room → Ground · Oak stair. Hold W or the upper movement pad to walk up the stair. “The tour uses the design we just reviewed.” |
+
+## Five-minute version
+
+Add 30 seconds to show Projects → … → Mark completed and reopen the property. The status is entered by the owner. Add 30 seconds to show soft deletion and restoration on a separate duplicate. Add 30 seconds to draw a six-corner plot in a blank design, close it, inspect perimeter and use Measure. Add 30 seconds to show Products → Custom → Draw custom profile, close a non-crossing shape, adjust height and preview in 3D.
+
+Controls include WASD, Shift, E, mouse drag, optional pointer lock, on-screen direction buttons and Escape. The room list explicitly teleports to a valid free point. Walk controls apply collision checks. An unoccupied room is needed to start. A manually drawn stair needs a room on both levels and clear landing space. Use the fully modelled duplex for the stair demonstration. Select a room and expand Furnish this room to preview deterministic local suggestions. Undo before previewing another option.
+
+Record locally using the instructions below. No video is bundled.
+
+## Earlier release walkthrough
+
 # Demonstration and submission
 
 **Problem.** Moving a kitchen after installation can look cheaper on a new drawing. A homeowner needs to see the work already paid for, the service conflicts and the rework behind that change.

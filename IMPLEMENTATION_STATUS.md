@@ -1,3 +1,21 @@
+# 2.0 delivery matrix
+
+This section supersedes the original matrix where scope overlaps. Tested paths use synthetic studies. Nothing has domain validation or production certification.
+
+| Area | Status | Implemented scope and outstanding work |
+|---|---|---|
+| Migration and projects | Tested | SQLite v3, owner-only project actions, favourites, search, preview, details, duplicate current design, status, Trash, restore and confirmed purge. JSON moves the current saved design. Complete backup uses SQLite. Add bulk management, full-history portable archives and conflict management for metadata. |
+| Geometry | Tested | Named overlap diagnostics and Locate, real polygon areas, 22 editable examples, click-to-draw plots and rooms, custom profile extrusion, numeric plot coordinates, edge insertion/removal, metric and feet-inch entry, two-point measurement. Missing arcs, spline and boolean drafting, general polygon editing, extended snapping, persistent annotations and full survey unit set. |
+| Studio | Implemented | Side docks, layers by type, hideable inspector, fullscreen, camera and status controls. Add professional/beginner presets, more layer properties, multi-selection, transform gizmos and accessible alternative input. |
+| Floors | Tested | Up to 8 named levels with base, pitch and slab, copy, reorder, lock, select, delete draft and new UUIDs on duplicate. Geometry shared across views. Add explicit level types, floor references, engineering shafts and full landing/vertical continuity validation. Approved columns can block a floor change. |
+| Catalogue | Implemented | 30 local definitions, room filters, icons, favourites, search, plan drag or click, primitives and extruded solids. Add external mesh imports, custom user collections, thumbnail renders, broader fixture sets, pricing, multi-surface placement and editable texture maps. |
+| Visualization | Tested | Procedural architectural frames, glass, handles, moving doors, detailed seating, beds, cabinets, local textures, sun and night, stacked, exterior, isolated dollhouse, exploded, X-ray, skeleton, perspective front and side and walk cameras. Add true orthographic elevations, arbitrary section planes, other door and window families, beam and foundation records, advanced lighting, instancing and GPU benchmarks. |
+| Exploration | In progress | Keyboard, drag look, direction pad, room teleport, minimap, seating, TV, light, door, wardrobe, stair ramp. Add physics-based gravity, collision against opened door leaves, configurable control remapping, joystick, avatar, audio and full completed-property media/maintenance experience. |
+| Intelligence | In progress | Local rule-based furniture packs with clearance checks, unequal bay comparisons, purchase and rework estimates, baseline toggle and ten visibility stages. Add full constraint solver, natural-language integration, more realistic circulation, Gantt task playback and advanced network engineering. |
+| Persistence | In progress | Approved designs, levels, materials, products and geometry use revision storage. Unapproved drafts, favourites for products and interaction toggles are browser-local. Camera pose and some preferences are transient. Add cross-device draft recovery, interaction syncing and asset storage. |
+
+## Earlier matrix and longer-term roadmap
+
 # Implementation status and roadmap
 
 Tested indicates a specific executed path. No module is domain validated or production ready.
