@@ -1,3 +1,4 @@
+import { Projects, Templates } from "./Projects";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -19,6 +20,7 @@ import {
 } from "./model";
 import Villa from "./Villa";
 import "./style.css";
+import "./v2.css";
 const Studio = lazy(() => import("./Studio"));
 function App() {
   const [user, set] = useState<User>(),
@@ -28,6 +30,7 @@ function App() {
   const [project, show] = useState<Project>(),
     [people, list] = useState<(Profile & { id: string })[]>([]),
     [search, find] = useState("");
+  const [template, pick] = useState(-1);
   const [ft, feet] = useState(true);
   async function refresh(next = "Projects") {
     set(await request<User>("/me"));
@@ -185,13 +188,14 @@ function App() {
                           },
                         ],
                       });
-                      await refresh();
+                      set(await request<User>("/me"));
                       await newProject({
-                        name: "Courtyard G+1 · Demo",
-                        width: 9.144,
-                        depth: 15.24,
+                        name: "Courtyard duplex · Demo",
+                        template: 0,
+                        width: 12.4,
+                        depth: 16.6,
                         floors: 2,
-                        variant: 0,
+                        variant: -1,
                       });
                     })
                   }
@@ -304,65 +308,21 @@ function App() {
         </form>
       )}
       {page === "Projects" && user && (
-        <main className="wrap">
-          <div className="heading">
-            <div>
-              <small>
-                {profile?.role} / {profile?.name}
-              </small>
-              <h2>Projects · {user.projects.length}</h2>
-            </div>
-            <button
-              className="primary"
-              onClick={() => {
-                feet(true);
-                navigate("New");
-              }}
-            >
-              <Plus />
-              New project
-            </button>
-          </div>
-          {user.projects.length === 0 ? (
-            <section className="empty">
-              <Building2 />
-              <h3>Start with a site</h3>
-              <p>
-                Create a blank drawing or generate a floor plan from a brief.
-              </p>
-            </section>
-          ) : (
-            <>
-              <input
-                placeholder="Search projects"
-                value={search}
-                onChange={(e) => find(e.target.value)}
-              />
-              {user.projects
-                .filter((p) =>
-                  p.name.toLowerCase().includes(search.toLowerCase()),
-                )
-                .map((p) => (
-                  <button
-                    key={p.id}
-                    className="project"
-                    onClick={() => run(() => load(p.id))}
-                  >
-                    <Files />
-                    {p.name}
-                    <small>{p.location}</small>
-                    <span className="grow" />
-                    {inr(p.budget)} · R{p.revision}
-                    <ArrowUpRight />
-                  </button>
-                ))}
-            </>
-          )}
-        </main>
+        <Projects
+          projects={user.projects}
+          load={load}
+          refresh={() => refresh()}
+          create={newProject}
+          start={() => {
+            pick(-1);
+            feet(true);
+            navigate("New");
+          }}
+        />
       )}
       {page === "New" && (
         <form
-          className="card"
+          className="wizard"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget),
@@ -375,100 +335,154 @@ function App() {
                 width: n("width") * u,
                 depth: n("depth") * u,
                 floors: n("floors"),
-                variant: n("variant"),
+                variant: template >= 0 ? -1 : n("variant"),
+                template: template >= 0 ? template : null,
                 bedrooms: n("bedrooms"),
                 budget: n("budget"),
               }),
             );
           }}
         >
-          <h2>New project</h2>
-          <label>
-            Local brief · optional
-            <input
-              name="brief"
-              placeholder="30 by 50 feet, G+1, three bedrooms, 35 lakh"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={(e) => {
-              const form = e.currentTarget.form!;
-              run(async () => {
-                const data = await request<Record<string, string | number>>(
-                  "/brief",
-                  { text: new FormData(form).get("brief") },
-                );
-                for (const [key, v] of Object.entries(data)) {
-                  if (key === "unit") feet(v === "ft");
-                  else
-                    (form.elements.namedItem(key) as HTMLInputElement).value =
-                      String(v);
-                }
-                error(
-                  Object.keys(data).length
-                    ? "Check matched fields · " + Object.keys(data).join(", ")
-                    : "No matches. Enter values below.",
-                );
-              });
-            }}
-          >
-            Apply local rules
-          </button>
-          <small>
-            {" "}
-            Reads size, G+ levels, bedroom count per floor and lakh budget only.
-          </small>
-          <label>
-            Project name
-            <input name="name" required />
-          </label>
-          <label>
-            Location
-            <input name="location" />
-          </label>
-          <label>
-            Plot units
-            <select
-              value={ft ? "ft" : "m"}
-              onChange={(e) => feet(e.target.value === "ft")}
-            >
-              <option>ft</option>
-              <option>m</option>
-            </select>
-          </label>
-          <div className="pair">
-            {["width", "depth", "floors", "bedrooms", "budget"].map((k, i) => (
-              <label key={k}>
-                {k} {i === 4 ? "· INR" : ""}
+          <section className="setup">
+            <h2>New project</h2>
+            <div className="actions">
+              <button
+                type="button"
+                className={template === -2 ? "active" : ""}
+                onClick={(e) => {
+                  pick(-2);
+                  (
+                    e.currentTarget.form!.elements.namedItem(
+                      "variant",
+                    ) as HTMLSelectElement
+                  ).value = "-1";
+                }}
+              >
+                Blank plot
+              </button>
+              <button
+                type="button"
+                className={template === -1 ? "active" : ""}
+                onClick={(e) => {
+                  pick(-1);
+                  (
+                    e.currentTarget.form!.elements.namedItem(
+                      "variant",
+                    ) as HTMLSelectElement
+                  ).value = "0";
+                }}
+              >
+                Local rules
+              </button>
+            </div>
+            <div hidden={template >= 0}>
+              <label>
+                Local brief · optional
                 <input
-                  name={k}
-                  type="number"
-                  required
-                  step={i < 2 ? "any" : 1}
-                  min={1}
-                  max={i === 2 ? 3 : i === 3 ? 5 : undefined}
-                  defaultValue={[30, 50, 2, 3, 3500000][i]}
+                  name="brief"
+                  placeholder="30 by 50 feet, G+1, three bedrooms, 35 lakh"
                 />
               </label>
-            ))}
-          </div>
-          <label>
-            Local layout rules
-            <select name="variant">
-              <option value="0">Three bays · 0.55 m margin</option>
-              <option value="1">Two bays · 0.85 m margin</option>
-              <option value="2">Reordered · 1.1 m margin</option>
-              <option value="-1">Blank plot</option>
-            </select>
-          </label>
-          <p>
-            Generated examples include simulated progress, protected columns and
-            illustrative rates. Choose blank for a fresh project.
-          </p>
-          <button disabled={busy} className="primary">
-            Create project
-          </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  const form = e.currentTarget.form!;
+                  run(async () => {
+                    const data = await request<Record<string, string | number>>(
+                      "/brief",
+                      { text: new FormData(form).get("brief") },
+                    );
+                    for (const [key, v] of Object.entries(data)) {
+                      if (key === "unit") feet(v === "ft");
+                      else
+                        (
+                          form.elements.namedItem(key) as HTMLInputElement
+                        ).value = String(v);
+                    }
+                    error(
+                      Object.keys(data).length
+                        ? "Check matched fields · " +
+                            Object.keys(data).join(", ")
+                        : "No matches. Enter values below.",
+                    );
+                  });
+                }}
+              >
+                Apply local rules
+              </button>
+              <small>
+                {" "}
+                Reads size, G+ levels, bedroom count per floor and lakh budget
+                only.
+              </small>
+            </div>
+            <label>
+              Project name
+              <input name="name" required />
+            </label>
+            <label>
+              Location
+              <input name="location" />
+            </label>
+            <label>
+              Plot units
+              <select
+                value={ft ? "ft" : "m"}
+                onChange={(e) => feet(e.target.value === "ft")}
+              >
+                <option>ft</option>
+                <option>m</option>
+              </select>
+            </label>
+            <div className="pair">
+              {["width", "depth", "floors", "bedrooms", "budget"].map(
+                (k, i) => (
+                  <label key={k} hidden={template >= 0 && k === "bedrooms"}>
+                    {k} {i === 4 ? "· INR" : ""}
+                    <input
+                      name={k}
+                      type="number"
+                      required
+                      step={i < 2 ? "any" : 1}
+                      min={1}
+                      max={i === 2 ? 8 : i === 3 ? 5 : undefined}
+                      defaultValue={[30, 50, 2, 3, 3500000][i]}
+                    />
+                  </label>
+                ),
+              )}
+            </div>
+            <label hidden={template >= 0}>
+              Local layout rules
+              <select name="variant">
+                <option value="0">Three bays · 0.55 m margin</option>
+                <option value="1">Two bays · 0.85 m margin</option>
+                <option value="2">Reordered · 1.1 m margin</option>
+                <option value="-1">Blank plot</option>
+              </select>
+            </label>
+            <p>
+              Generated examples include simulated progress, protected columns
+              and illustrative rates. Choose blank for a fresh project.
+            </p>
+            <button disabled={busy} className="primary">
+              Create project
+            </button>
+          </section>
+          <Templates
+            id={template}
+            choose={(t) => {
+              const form = document.querySelector<HTMLFormElement>(".wizard")!;
+              pick(t.id);
+              feet(false);
+              const field = (n: string) =>
+                form.elements.namedItem(n) as HTMLInputElement;
+              for (const k of ["width", "depth", "floors"] as const)
+                field(k).value = String(+t[k].toFixed(3));
+              field("name").value ||= t.name;
+              field("name").focus();
+            }}
+          />
         </form>
       )}
       {page === "Profile" && profile && user && (

@@ -1,23 +1,69 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type View, service, opening, color } from "./model";
-export default function Scene({ model, items, selected, select, marks }: View) {
-  const ref = useRef<HTMLDivElement>(null),
-    cameraState = useRef<number[]>([]);
-  const renderer = useRef<T.WebGLRenderer | null>(null);
+import { type View } from "./model";
+import { palette, type Action } from "./meshes";
+import { construct, apply, modes } from "./building";
+import { walkEngine, type Position } from "./walk";
+import { elevation } from "./design";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  Sun,
+  Moon,
+} from "lucide-react";
+export default function Scene(
+  v: View & {
+    floor: number;
+    mode: string;
+    changeMode: (s: string) => void;
+    projectId: string;
+  },
+) {
+  const { floor, mode, changeMode, projectId, model: m } = v,
+    walk = mode === "Walk";
+  const el = useRef<HTMLDivElement>(null),
+    renderer = useRef<T.WebGLRenderer | null>(null),
+    last = useRef<{ mode: string; pose: number[] }>({ mode: "", pose: [] });
+  const [night, dusk] = useState(false),
+    [gap, explode] = useState(2.4),
+    [quality, preset] = useState("Performance"),
+    [error, fail] = useState(""),
+    [stats, show] = useState(false),
+    [reset, refresh] = useState(0);
+  const key = "tour-" + projectId,
+    states = useRef<Record<string, boolean>>(
+      JSON.parse(localStorage.getItem(key) || "{}"),
+    );
+  const position = useRef<Position>({
+      x: NaN,
+      z: 0,
+      yaw: Math.PI,
+      pitch: 0,
+      f: floor,
+      seat: "",
+    }),
+    keys = useRef(new Set<string>()),
+    speed = useRef(2);
+  const hud = useRef<HTMLDivElement>(null),
+    info = useRef<HTMLDivElement>(null),
+    dot = useRef<SVGCircleElement>(null);
+  const [near, offer] = useState<{ label: string; id: string }[]>([]),
+    [current, where] = useState(floor);
+  const operate = useRef<(id: string) => void>(() => {}),
+    jump = useRef<(id: string, f: number) => void>(() => {});
   useEffect(
     () => () => {
       renderer.current?.dispose();
       renderer.current?.forceContextLoss();
-      renderer.current = null;
     },
     [],
   );
-  const [error, setError] = useState(false),
-    [cut, setCut] = useState(true);
   useEffect(() => {
-    const el = ref.current!;
+    const element = el.current!,
+      low = quality === "Performance";
     let r: T.WebGLRenderer;
     try {
       r = renderer.current ??= new T.WebGLRenderer({
@@ -25,160 +71,477 @@ export default function Scene({ model, items, selected, select, marks }: View) {
         preserveDrawingBuffer: true,
       });
     } catch {
-      setError(true);
+      fail("WebGL 2 unavailable. Use Plan to edit.");
       return;
     }
-    el.appendChild(r.domElement);
-    const s = new T.Scene(),
-      c = new T.PerspectiveCamera(38, 1, 0.05, 1000);
-    const { width: w, depth: d } = model;
-    const L = Math.max(w, d);
-    const controls = new OrbitControls(c, r.domElement);
-    controls.target.set(w / 2, 0, d / 2);
-    c.position.set(w / 2 + L * 0.65, L * 1.32, d / 2 + L * 0.9);
-    if (cameraState.current.length) {
-      c.position.fromArray(cameraState.current);
-      controls.target.fromArray(cameraState.current, 3);
+    element.appendChild(r.domElement);
+    r.setPixelRatio(
+      low
+        ? walk
+          ? 0.72
+          : 1
+        : Math.min(devicePixelRatio, quality === "Ultra" ? 2 : 1.35),
+    );
+    r.shadowMap.enabled = !low;
+    r.shadowMap.type = T.PCFShadowMap;
+    r.toneMapping = T.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.15;
+    const kit = palette(low);
+    const { scene, groups, actions, sun } = construct(
+      v,
+      mode,
+      floor,
+      gap,
+      kit,
+      night,
+      states.current,
+    );
+    if (quality === "Ultra") sun.shadow.mapSize.set(2048, 2048);
+    const c = new T.PerspectiveCamera(walk ? 72 : 38, 1, 0.035, 1200);
+    const H =
+      mode === "Dollhouse"
+        ? 2
+        : elevation(m, m.floors) -
+          m.base +
+          (mode === "Exploded" ? gap * (m.floors - 1) : 0);
+    const center = new T.Vector3(m.width / 2, m.base + H * 0.42, m.depth / 2);
+    const control = walk ? null : new OrbitControls(c, r.domElement);
+    let frame = 0,
+      count = 0,
+      stamp = performance.now(),
+      fps = 0;
+    function render() {
+      r.render(scene, c);
+      count++;
+      const now = performance.now();
+      if (now - stamp > 1000) {
+        fps = Math.round((count * 1000) / (now - stamp));
+        stamp = now;
+        count = 0;
+      }
+      if (info.current)
+        info.current.textContent = [
+          walk ? fps + " FPS" : "On demand",
+          r.info.render.calls + " calls",
+          r.info.render.triangles.toLocaleString() + " triangles",
+          kit.textures.size + " maps",
+        ].join(" · ");
     }
-    controls.maxPolarAngle = 1.53;
-    controls.update();
-    s.background = new T.Color("#e5ebe8");
-    const sun = new T.DirectionalLight(0xfff4de, 2.4);
-    sun.position.set(-6, 12, 9);
-    s.add(sun, new T.HemisphereLight(0xffffff, 0xc4d6d5, 2));
-    let id = "";
-    function box(
-      x: number,
-      y: number,
-      z: number,
-      a: number,
-      b: number,
-      h: number,
-      tint: string,
-    ) {
-      const mesh = new T.Mesh(
-        new T.BoxGeometry(a, h, b),
-        new T.MeshStandardMaterial({ color: tint, roughness: 0.79 }),
-      );
-      mesh.position.set(x + a / 2, z + h / 2, y + b / 2);
-      mesh.name = id;
-      s.add(mesh);
-      return mesh;
-    }
-    box(-0.18, -0.18, -0.26, w + 0.36, d + 0.36, 0.25, "#96b2a5");
-    for (const i of items) {
-      id = i.id;
-      const { x, y, w: a, h: b, kind: k } = i,
-        t = selected === id ? "#ffb043" : marks[id] || color(i);
-      if (service(i)) {
-        const len = Math.hypot(a, b);
-        const run = box(
-          x + a / 2 - len / 2,
-          y + b / 2 - 0.05,
-          cut ? 1.4 : 3.1,
-          len,
-          0.1,
-          0.1,
-          t,
+    function fit() {
+      const l = Math.max(m.width / Math.min(1, c.aspect), m.depth, H * 1.25);
+      const offset =
+        mode === "Front"
+          ? new T.Vector3(0, 0, -1)
+          : mode === "Side"
+            ? new T.Vector3(1, 0, 0)
+            : mode === "Exterior"
+              ? new T.Vector3(-0.66, 0.31, -1)
+              : new T.Vector3(
+                  0.53,
+                  mode === "Dollhouse" ? 1.32 : 0.84,
+                  mode === "Stacked" ? -1 : 1,
+                );
+      c.position
+        .copy(center)
+        .addScaledVector(
+          offset.normalize(),
+          l * (mode === "Exploded" ? 2.22 : 1.89),
         );
-        run.rotation.y = -Math.atan2(b, a);
-      } else if (k === "Wall") {
-        const horizontal = a >= b,
-          H = cut ? 1.1 : 3;
-        function slice(start: number, end: number, z: number, height: number) {
-          if (end - start > 0.001 && height > 0)
-            box(
-              horizontal ? start : x,
-              horizontal ? y : start,
-              z,
-              horizontal ? end - start : a,
-              horizontal ? b : end - start,
-              height,
-              marks[id] || (selected === id ? t : "#e1dace"),
-            );
-        }
-        let last = horizontal ? x : y;
-        for (const o of items
-          .filter((o) => o.parent === id && opening(o))
-          .sort((u, v) => (horizontal ? u.x - v.x : u.y - v.y))) {
-          const start = horizontal ? o.x : o.y,
-            end = start + (horizontal ? o.w : o.h);
-          slice(last, start, 0, H);
-          slice(start, end, 2.1, H - 2.1);
-          if (o.kind === "Window") slice(start, end, 0, 0.9);
-          last = end;
-        }
-        slice(last, horizontal ? x + a : y + b, 0, H);
-      } else if (k === "Window") box(x, y, 0.9, a, b, cut ? 0.2 : 1.2, t);
-      else if (k === "Door")
-        box(x, y, 0, a, b, cut ? 0.04 : 2.1, marks[id] || "#a1714c");
-      else if (k === "Room") box(x, y, 0, a, b, 0.035, t);
-      else if (k === "Column") box(x, y, 0, a, b, cut ? 1.25 : 3, t);
-      else {
-        box(x, y, 0.04, a, b, k === "Counter" ? 0.86 : 0.42, t);
-        if (k === "Bed") {
-          box(x + 0.03, y + 0.03, 0.46, a - 0.06, b - 0.06, 0.15, "#fff8ec");
-          box(x + 0.1, y + 0.1, 0.61, a - 0.2, 0.37, 0.1, "#e2d7cc");
-        }
-        if (k === "Sofa") {
-          box(x, y, 0.46, a, 0.18, 0.4, t);
-          for (const dx of [0, a - 0.15])
-            box(x + dx, y, 0.46, 0.15, b, 0.18, t);
-        }
-      }
+      control?.target.copy(center);
     }
-    const render = () => r.render(s, c);
-    const obs = new ResizeObserver(() => {
-      if (el.clientHeight) {
-        r.setSize(el.clientWidth, el.clientHeight);
-        c.aspect = el.clientWidth / el.clientHeight;
-        c.updateProjectionMatrix();
-        render();
+    if (control) {
+      control.maxPolarAngle = Math.PI * 0.499;
+      control.enableDamping = false;
+      control.addEventListener("change", render);
+    }
+    let first = true;
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: w, clientHeight: h } = element;
+      if (!h || !w) return;
+      r.setSize(w, h);
+      c.aspect = w / h;
+      c.updateProjectionMatrix();
+      if (control && first) {
+        if (last.current.mode === mode && last.current.pose.length && !reset) {
+          c.position.fromArray(last.current.pose);
+          control.target.fromArray(last.current.pose, 3);
+        } else fit();
+        control.update();
+        first = false;
       }
+      render();
     });
-    obs.observe(el);
-    controls.addEventListener("change", render);
-    let start = [0, 0];
-    r.domElement.onpointerdown = (e) => {
-      start = [e.clientX, e.clientY];
+    resize.observe(element);
+    const camera = position.current;
+    if (!walk) {
+      camera.x = NaN;
+      camera.f = floor;
+      camera.seat = "";
+    }
+    let pointer: number[] = [];
+    const canvas = r.domElement;
+    canvas.onpointerdown = (e) => {
+      pointer = [e.clientX, e.clientY];
+      if (walk) canvas.setPointerCapture(e.pointerId);
     };
-    r.domElement.onclick = (e) => {
-      if (Math.hypot(start[0] - e.clientX, start[1] - e.clientY) > 4) return;
-      const ray = new T.Raycaster();
-      ray.setFromCamera(
-        new T.Vector2(
-          (e.offsetX / el.clientWidth) * 2 - 1,
-          1 - (e.offsetY / el.clientHeight) * 2,
-        ),
+    canvas.onpointermove = (e) => {
+      if (!walk || (!pointer.length && document.pointerLockElement !== canvas))
+        return;
+      const dx = document.pointerLockElement
+          ? e.movementX
+          : e.clientX - pointer[0],
+        dy = document.pointerLockElement ? e.movementY : e.clientY - pointer[1];
+      camera.yaw -= dx * 0.004;
+      camera.pitch = Math.max(-1.4, Math.min(1.4, camera.pitch - dy * 0.004));
+      pointer = [e.clientX, e.clientY];
+    };
+    canvas.onpointerup = (e) => {
+      if (
+        !walk &&
+        Math.hypot(pointer[0] - e.clientX, pointer[1] - e.clientY) < 5
+      ) {
+        const ray = new T.Raycaster();
+        ray.setFromCamera(
+          new T.Vector2(
+            (e.offsetX / element.clientWidth) * 2 - 1,
+            1 - (e.offsetY / element.clientHeight) * 2,
+          ),
+          c,
+        );
+        let o: T.Object3D | null =
+          ray.intersectObjects(scene.children, true)[0]?.object || null;
+        while (o && !v.items.some((i) => i.id === o?.name)) o = o.parent;
+        v.select(o?.name || "");
+      }
+      pointer = [];
+    };
+    canvas.onpointercancel = () => {
+      pointer = [];
+    };
+    const down = (e: KeyboardEvent) => {
+      if (
+        !walk ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLInputElement
+      )
+        return;
+      if (e.code === "Escape") changeMode("Dollhouse");
+      if (e.code === "KeyE" && !e.repeat) operate.current("");
+      keys.current.add(e.code);
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.code),
+      blur = () => keys.current.clear();
+    if (walk) {
+      const player = walkEngine(
+        m,
         c,
+        actions,
+        states.current,
+        camera,
+        keys.current,
       );
-      select(ray.intersectObjects(s.children)[0]?.object.name || "");
-    };
-    return () => {
-      cameraState.current = [
-        ...c.position.toArray(),
-        ...controls.target.toArray(),
-      ];
-      obs.disconnect();
-      controls.dispose();
-      s.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          o.geometry.dispose();
-          o.material.dispose();
+      if (!Number.isFinite(camera.x))
+        fail("Draw a room with free space, or choose another landing.");
+      jump.current = (id, f) => {
+        if (!player.jump(id, f)) fail("No clear landing in this room");
+        else fail("");
+      };
+      let previous = "",
+        pose = "",
+        now = performance.now();
+      const verbs = (a: Action) =>
+        a.type === "Seat"
+          ? camera.seat
+            ? "Stand"
+            : "Sit"
+          : a.type === "Door" || a.type === "Wardrobe"
+            ? states.current[a.item.id]
+              ? "Close"
+              : "Open"
+            : states.current[a.item.id]
+              ? "Switch off"
+              : "Switch on";
+      const animations = new Map<Action, number>();
+      operate.current = (id) => {
+        const candidates = player.nearby();
+        const ray = new T.Raycaster();
+        ray.setFromCamera(new T.Vector2(0, 0), c);
+        const hits = ray.intersectObjects(scene.children, true);
+        let target: T.Object3D | null = hits[0]?.object || null;
+        while (target && !candidates.some((q) => q.item.id === target?.name))
+          target = target.parent;
+        const a = id
+          ? candidates.find((t) => t.item.id === id)
+          : candidates.find((q) => q.item.id === target?.name) || candidates[0];
+        if (!a || !player.action(a)) return;
+        pose = "";
+        if (a.type !== "Seat") {
+          animations.set(a, performance.now());
+          localStorage.setItem(key, JSON.stringify(states.current));
         }
-      });
+      };
+      const loop = () => {
+        const t = performance.now();
+        if (!Number.isFinite(camera.x)) {
+          frame = requestAnimationFrame(loop);
+          return;
+        }
+        const lastFrame = pose;
+        let delta = Math.min(0.25, (t - now) / 1000);
+        while (delta > 0.032) {
+          player.update(0.032, speed.current);
+          delta -= 0.032;
+        }
+        const room = player.update(delta, speed.current);
+        now = t;
+        pose = [
+          camera.x,
+          camera.z,
+          camera.f,
+          camera.yaw,
+          camera.pitch,
+          camera.seat,
+        ].join("/");
+        if (lastFrame === pose && !animations.size) {
+          frame = requestAnimationFrame(loop);
+          return;
+        }
+        groups.forEach((g, j) => (g.visible = Math.abs(camera.f - j) <= 1));
+        if (hud.current)
+          hud.current.textContent =
+            m.levels[camera.f].name +
+            " · " +
+            room +
+            " · " +
+            (((Math.round((-camera.yaw * 180) / Math.PI) % 360) + 360) % 360) +
+            "°";
+        if (dot.current) {
+          dot.current.setAttribute("cx", String(camera.x));
+          dot.current.setAttribute("cy", String(camera.z));
+        }
+        const list = player.nearby().map((a) => ({
+          id: a.item.id,
+          label: verbs(a) + " · " + a.item.name,
+        }));
+        const hash = JSON.stringify(list) + camera.f;
+        if (previous !== hash) {
+          offer(list);
+          previous = hash;
+          where(camera.f);
+        }
+        animations.forEach((start, a) => {
+          const k = Math.min(1, (t - start) / 370);
+          apply(a, states.current[a.item.id] ? k : 1 - k, kit);
+          if (k === 1) animations.delete(a);
+        });
+        render();
+        frame = requestAnimationFrame(loop);
+      };
+      loop();
+    }
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      cancelAnimationFrame(frame);
+      blur();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      if (control)
+        last.current = {
+          mode,
+          pose: [...c.position.toArray(), ...control.target.toArray()],
+        };
+      control?.dispose();
+      resize.disconnect();
+      sun.shadow.dispose();
+      kit.clear();
       r.renderLists.dispose();
-      r.domElement.remove();
+      canvas.remove();
     };
-  }, [model, items, selected, cut, marks]);
+  }, [
+    v.model,
+    v.items,
+    v.marks,
+    v.selected,
+    mode,
+    floor,
+    gap,
+    quality,
+    night,
+    reset,
+  ]);
   return (
     <>
-      <div className="canvas" ref={ref}>
-        {error && "WebGL 2 unavailable. Use Plan view."}
+      <div className="canvas" ref={el} />
+      <div className="sceneBar">
+        {walk ? (
+          <>
+            <button onClick={() => changeMode("Dollhouse")}>Exit tour</button>
+            <select
+              aria-label="Teleport to room"
+              value=""
+              onChange={(e) => {
+                jump.current(e.target.value, current);
+                e.target.blur();
+              }}
+            >
+              <option value="">Teleport to room</option>
+              {m.items
+                .filter(
+                  (i) =>
+                    i.kind === "Room" ||
+                    (i.kind === "Stair" && i.floor < m.floors - 1),
+                )
+                .map((i) => (
+                  <option value={i.id} key={i.id}>
+                    {m.levels[i.floor].name} · {i.name}
+                  </option>
+                ))}
+            </select>
+            <button
+              onClick={() =>
+                renderer.current?.domElement
+                  .requestPointerLock()
+                  ?.catch(() => fail("Drag to look instead"))
+              }
+            >
+              Mouse look
+            </button>
+            <label>
+              Speed{" "}
+              <input
+                type="range"
+                min=".6"
+                max="3.5"
+                step=".1"
+                defaultValue={speed.current}
+                onChange={(e) => (speed.current = +e.target.value)}
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <select
+              aria-label="3D view"
+              value={mode}
+              onChange={(e) => changeMode(e.target.value)}
+            >
+              {modes.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            {mode === "Exploded" && (
+              <label>
+                Gap {gap} m
+                <input
+                  aria-label="Explosion distance"
+                  type="range"
+                  min="0"
+                  max="6"
+                  step=".2"
+                  value={gap}
+                  onChange={(e) => explode(+e.target.value)}
+                />
+              </label>
+            )}
+            <button
+              onClick={() => {
+                last.current.pose = [];
+                refresh(reset + 1);
+              }}
+            >
+              Fit
+            </button>
+          </>
+        )}
+        <button aria-label="Day or night" onClick={() => dusk(!night)}>
+          {night ? <Sun /> : <Moon />}
+        </button>
+        <select
+          aria-label="Quality"
+          value={quality}
+          onChange={(e) => preset(e.target.value)}
+        >
+          <option>Performance</option>
+          <option>Balanced</option>
+          <option>Ultra</option>
+        </select>
+        <button onClick={() => show(!stats)}>Stats</button>
       </div>
-      <button className="float" onClick={() => setCut(!cut)}>
-        {cut ? "Full height" : "Cutaway"}
-      </button>
+      {error && <div className="float error">{error}</div>}
+      <div className="coords" hidden={!stats} ref={info} />
+      {mode === "Exploded" && (
+        <div className="levelLegend">
+          {m.levels
+            .map((l, j) => (
+              <div key={l.id}>
+                {l.name} · {elevation(m, j).toFixed(2)} m
+              </div>
+            ))
+            .reverse()}
+        </div>
+      )}
+      {walk && (
+        <>
+          <div className="minimap">
+            <svg viewBox={"0 0 " + m.width + " " + m.depth}>
+              {m.items
+                .filter(
+                  (i) =>
+                    i.floor === current &&
+                    ["Room", "Wall", "Door"].includes(i.kind),
+                )
+                .map((i) => (
+                  <rect
+                    key={i.id}
+                    x={i.x}
+                    y={i.y}
+                    width={i.w}
+                    height={i.h}
+                    fill={i.kind === "Wall" ? "#243b39" : "#e6ece7"}
+                  />
+                ))}
+              <circle r=".28" fill="#ec6230" ref={dot} />
+            </svg>
+            <div ref={hud} />
+          </div>
+          <div className="dpad">
+            {[ArrowUp, ArrowLeft, ArrowDown, ArrowRight].map((Icon, j) => {
+              const code = ["KeyW", "KeyA", "KeyS", "KeyD"][j];
+              return (
+                <button
+                  key={code}
+                  aria-label={code}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    keys.current.add(code);
+                  }}
+                  onLostPointerCapture={() => keys.current.delete(code)}
+                  onPointerUp={() => keys.current.delete(code)}
+                >
+                  <Icon />
+                </button>
+              );
+            })}
+          </div>
+          <div className="prompts">
+            <small>WASD · Shift to sprint · Drag to look · Esc to exit</small>
+            {near.map((a, j) => (
+              <button
+                className="primary"
+                key={a.id}
+                onClick={() => operate.current(a.id)}
+              >
+                {j === 0 ? "E · " : ""}
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }

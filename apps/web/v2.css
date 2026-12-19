@@ -1,0 +1,328 @@
+.wizard {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 30px;
+  max-width: 1550px;
+  margin: auto;
+  padding: 24px 4%;
+}
+.setup,
+.tile {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.setup {
+  align-self: start;
+  position: sticky;
+  top: 8px;
+  max-height: 96vh;
+  overflow: auto;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.tile,
+.openProject,
+.commands {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 4px;
+}
+.openProject {
+  padding: 0;
+}
+.thumb,
+.openProject svg.thumb,
+button svg.thumb {
+  height: 156px;
+  width: 100%;
+  background: #eef2eb;
+  border-radius: 7px;
+}
+.tile b,
+.tile strong {
+  margin: 6px 0;
+  font-size: 16px;
+}
+.tile.chosen {
+  border: 2px solid #008675;
+  background: var(--soft);
+}
+.tile button {
+  min-height: 30px;
+}
+.setup .actions {
+  margin: 0;
+}
+.wizard [hidden],
+input[hidden] {
+  display: none !important;
+}
+@media (max-width: 850px) {
+  .wizard {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .setup {
+    position: static;
+    width: 100%;
+    max-height: none;
+  }
+  .library {
+    max-height: 54vh;
+    overflow: auto;
+  }
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+  .heading {
+    flex-wrap: wrap;
+  }
+}
+.studio .bar {
+  gap: 5px;
+}
+.studio .bar button {
+  font-size: 13px;
+  padding: 9px;
+}
+.studio .tools {
+  width: 86px;
+  flex-shrink: 0;
+}
+.studio .tools button {
+  width: 68px;
+  font-size: 11px;
+}
+.studio .tools button:first-child {
+  background: #006757;
+  color: white;
+  margin-bottom: 8px;
+}
+.studio aside {
+  resize: horizontal;
+  direction: rtl;
+  min-width: 262px;
+  max-width: 40vw;
+}
+.studio aside > * {
+  direction: ltr;
+}
+.studio .drawing {
+  overflow: hidden;
+}
+.studio .sub {
+  min-height: 45px;
+  gap: 12px;
+}
+.studio .viewport {
+  isolation: isolate;
+}
+.shelf {
+  width: 225px;
+  flex-shrink: 0;
+  overflow: auto;
+  background: var(--paper);
+  padding: 14px;
+  border-right: 1px solid var(--line);
+  font-size: 13px;
+  resize: horizontal;
+  min-width: 182px;
+  max-width: 380px;
+}
+.shelf h3 {
+  margin: 8px 0 14px;
+}
+.shelf .option {
+  width: 100%;
+}
+.shelf .asset {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.asset button {
+  padding: 12px 2px;
+  text-align: left;
+  font-size: 12px;
+}
+.asset button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.asset small {
+  display: block;
+  font-weight: 400;
+}
+.asset button:first-child svg {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 6px;
+}
+.layerBox,
+.sceneBar,
+.sketch,
+.minimap,
+.levelLegend {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  background: var(--paper);
+  padding: 6px;
+  border-radius: 9px;
+  box-shadow: 0 3px 16px #172d321a;
+  font-size: 12px;
+}
+.layerBox {
+  z-index: 6;
+  min-width: 142px;
+  padding: 12px;
+}
+.sceneBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 95%;
+  flex-wrap: wrap;
+}
+.sceneBar button,
+.sceneBar select,
+.sceneBar label,
+.sceneBar input[type="range"] {
+  width: auto;
+  margin: 0;
+  padding: 5px;
+}
+.sceneBar label {
+  display: flex;
+  align-items: center;
+}
+.levelLegend {
+  left: auto;
+  right: 14px;
+  top: 80px;
+  padding: 12px;
+}
+.tour > .bar,
+.tour .drawing > .sub {
+  display: none;
+}
+.studio.tour,
+.tour .drawing,
+.tour .bench {
+  height: 100dvh;
+}
+.minimap {
+  top: 78px;
+  left: 14px;
+  padding: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.minimap svg {
+  width: 100px;
+  height: 112px;
+  display: block;
+  margin: auto;
+}
+.prompts,
+.dpad {
+  position: absolute;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 4;
+}
+.prompts {
+  right: 22px;
+  background: #112923d6;
+  border-radius: 13px;
+  padding: 10px;
+  max-width: 48%;
+}
+.prompts small {
+  color: white;
+}
+.dpad {
+  left: 22px;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+}
+.dpad button {
+  width: 48px;
+  height: 48px;
+  background: #142825cc;
+  color: white;
+  touch-action: none;
+  user-select: none;
+}
+.dpad button:first-child {
+  grid-column: 2;
+}
+.dpad button:nth-child(2) {
+  grid-column: 1;
+}
+@media (max-width: 850px) {
+  .studio .tools {
+    width: 100%;
+  }
+  .studio aside,
+  .studio .shelf {
+    resize: none;
+    max-width: 100%;
+    width: 100%;
+  }
+  .studio .shelf {
+    max-height: 36vh;
+  }
+  .studio .drawing {
+    height: 76dvh;
+  }
+  .tour .drawing {
+    height: 100dvh;
+  }
+  .studio .bar button {
+    padding: 6px;
+  }
+  .sceneBar select {
+    max-width: 142px;
+  }
+  .minimap {
+    top: 130px;
+    padding: 5px;
+  }
+  .minimap svg {
+    width: 70px;
+    height: 68px;
+  }
+  .prompts {
+    right: 6px;
+  }
+  .dpad {
+    left: 6px;
+    grid-template-columns: repeat(3, 41px);
+  }
+  .dpad button {
+    width: 41px;
+    height: 41px;
+  }
+}
+.compareCurtain {
+  position: absolute;
+  inset: auto 12px 60px 12px;
+  background: #173533;
+  color: white;
+  z-index: 10;
+}

@@ -1,4 +1,23 @@
-import { Stage, Layer, Rect, Text, Group, Line, Arc } from "react-konva";
+import { type Point } from "./model";
+import {
+  footprint,
+  roomArea,
+  measure,
+  bounds,
+  area,
+  perimeter,
+} from "./design";
+import { getAsset } from "./Library";
+import {
+  Stage,
+  Layer,
+  Rect,
+  Circle,
+  Text,
+  Group,
+  Line,
+  Arc,
+} from "react-konva";
 import { useRef, useState, useEffect } from "react";
 import type Konva from "konva";
 import { type View, type Model, type Item, service, color } from "./model";
@@ -38,13 +57,86 @@ export default function Plan({
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const S = Math.min((W - 76) / m.width, (H - 76) / m.depth) * zoom;
+  const [vertices, points] = useState<Point[]>([]),
+    [lineEnd, end] = useState<number[]>([]);
+  const sketch = ["Plot", "Polygon", "Extrude"].includes(tool);
+  const preset = getAsset(tool);
+  const locked = m.levels[currentFloor].locked;
+  const S = Math.max(
+    1,
+    Math.min((W - 76) / m.width, (H - 76) / m.depth) * zoom,
+  );
   const pos = (e: Konva.KonvaEventObject<Event>) => {
     const stage = e.target.getStage()!,
       p = stage.getRelativePointerPosition()!;
     return [snap(p.x / S), snap(p.y / S)];
   };
-  function draw(p: number[], host?: Item) {
+  function complete() {
+    if (vertices.length < 3 || !area(vertices)) return;
+    if (tool === "Plot") edit({ ...m, boundary: vertices });
+    else {
+      const id = crypto.randomUUID();
+      edit({
+        ...m,
+        items: [
+          ...m.items,
+          {
+            id,
+            kind: tool === "Polygon" ? "Room" : "Asset",
+            asset: tool === "Polygon" ? "" : "extrude",
+            name: tool === "Polygon" ? "Room" : "Custom solid",
+            ...bounds(vertices),
+            floor: currentFloor,
+            parent: null,
+            height: 1,
+            color: "#daa678",
+            state: "Planned",
+          },
+        ],
+      });
+      select(id);
+    }
+    finish();
+  }
+  function draw(p: number[], host?: Item, key = tool) {
+    const spec = getAsset(key);
+    if (spec) {
+      const [x, y] = p,
+        id = crypto.randomUUID(),
+        { kind, asset, name, w, h, height, color } = spec;
+      const room = items.find(
+        (i) =>
+          i.kind === "Room" &&
+          i.x <= x &&
+          i.y <= y &&
+          i.x + i.w >= x + w &&
+          i.y + i.h >= y + h,
+      );
+      edit({
+        ...m,
+        items: [
+          ...m.items,
+          {
+            id,
+            kind,
+            asset,
+            name,
+            w,
+            h,
+            height,
+            color,
+            x,
+            y,
+            floor: currentFloor,
+            state: "Planned",
+            parent: room?.id || null,
+          },
+        ],
+      });
+      select(id);
+      finish();
+      return;
+    }
     let [x, y] = start.length ? start : p,
       [w, h] = [p[0] - x, p[1] - y];
     if (sizes[tool]) [w, h] = sizes[tool];
@@ -111,7 +203,27 @@ export default function Plan({
     <Line points={points} stroke={stroke} strokeWidth={1} />
   );
   return (
-    <div className="canvas" ref={ref} data-floor={currentFloor}>
+    <div
+      className="canvas"
+      ref={ref}
+      data-floor={currentFloor}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (locked) return;
+        const key = e.dataTransfer.getData("text/plain");
+        if (!getAsset(key)) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        draw(
+          [
+            snap((e.clientX - rect.left - (W - m.width * S) / 2 - pan.x) / S),
+            snap((e.clientY - rect.top - (H - m.depth * S) / 2 - pan.y) / S),
+          ],
+          undefined,
+          key,
+        );
+      }}
+    >
       <Stage
         width={W}
         height={H}
@@ -132,12 +244,25 @@ export default function Plan({
         onPointerDown={(e) => {
           let p = pos(e);
           at(p);
+          if (tool === "Measure") {
+            if (start.length && !lineEnd.length) end(p);
+            else {
+              set(p);
+              end([]);
+            }
+            return;
+          }
+          if (locked && tool !== "Select") return;
+          if (sketch) {
+            points([...vertices, p as Point]);
+            return;
+          }
           if (tool === "Select") {
             if (e.target === e.target.getStage()) select("");
             return;
           }
           if (tool === "Pan") return;
-          if (sizes[tool] || ["Door", "Window"].includes(tool))
+          if (preset || sizes[tool] || ["Door", "Window"].includes(tool))
             draw(
               p,
               items.find((i) => i.id === e.target.getParent()?.id()),
@@ -146,18 +271,22 @@ export default function Plan({
         }}
         onPointerMove={(e) => at(pos(e))}
         onPointerUp={(e) => {
+          if (tool === "Measure") return;
           if (start.length) draw(pos(e));
           set([]);
         }}
       >
         <Layer>
           <Group listening={false}>
-            <Rect
-              width={m.width * S}
-              height={m.depth * S}
-              fill="#e2ece3"
-              stroke="#5e877d"
-              dash={[6, 4]}
+            <Line
+              points={footprint(m)
+                .flat()
+                .map((x) => x * S)}
+              closed
+              fill="#e1ebde"
+              stroke="#588071"
+              strokeWidth={1.6}
+              dash={[6, 3]}
             />
             {Array.from({ length: Math.ceil(m.width) }, (_, n) => (
               <Group key={n}>{line([n * S, 0, n * S, m.depth * S])}</Group>
@@ -193,7 +322,8 @@ export default function Plan({
                 id={i.id}
                 x={i.x * S}
                 y={i.y * S}
-                draggable={tool === "Select"}
+                draggable={tool === "Select" && !locked}
+                dragDistance={6}
                 onPointerDown={() => {
                   if (tool === "Select") select(i.id);
                 }}
@@ -214,24 +344,67 @@ export default function Plan({
                   />
                 ) : (
                   <>
-                    <Rect
-                      width={a}
-                      height={b}
-                      fill={t}
-                      stroke={
-                        sel
-                          ? "#008379"
-                          : i.kind === "Room"
-                            ? "#a59e90"
-                            : "#394c48"
-                      }
-                      strokeWidth={sel ? 3 : 0.65}
-                      cornerRadius={["Bed", "Sofa"].includes(i.kind) ? 3 : 0}
-                    />
+                    {i.profile?.length ? (
+                      <Line
+                        points={i.profile.flatMap(([x, y]) => [x * a, y * b])}
+                        fill={t}
+                        stroke={sel ? "#008379" : "#394c48"}
+                        strokeWidth={sel ? 3 : 1}
+                        closed
+                      />
+                    ) : (
+                      <Rect
+                        width={a}
+                        height={b}
+                        fill={t}
+                        stroke={
+                          sel
+                            ? "#008379"
+                            : i.kind === "Room"
+                              ? "#a59e90"
+                              : "#394c48"
+                        }
+                        strokeWidth={sel ? 3 : 0.65}
+                        cornerRadius={["Bed", "Sofa"].includes(i.kind) ? 3 : 0}
+                      />
+                    )}
+                    {i.kind === "Stair" &&
+                      Array.from({ length: 16 }, (_, n) => (
+                        <Line
+                          key={n}
+                          points={[0, (b * n) / 16, a, (b * n) / 16]}
+                          stroke="#765538"
+                          listening={false}
+                        />
+                      ))}
+                    {i.kind === "Sofa" &&
+                      [0, 1, 2].map((n) => (
+                        <Rect
+                          key={n}
+                          listening={false}
+                          x={a * (0.08 + n * 0.28)}
+                          y={b * 0.19}
+                          width={a * 0.28}
+                          height={b * 0.75}
+                          cornerRadius={3}
+                          stroke="#4f635f"
+                          strokeWidth={0.7}
+                        />
+                      ))}
+                    {i.kind === "Asset" && (
+                      <Text
+                        text={i.name.slice(0, 9)}
+                        listening={false}
+                        width={a}
+                        align="center"
+                        fontSize={Math.min(10, a / 5)}
+                        y={b * 0.35}
+                      />
+                    )}
                     {i.kind === "Room" && (
                       <Text
                         listening={false}
-                        text={i.name + "\n" + (i.w * i.h).toFixed(1) + " m²"}
+                        text={i.name + "\n" + roomArea(i).toFixed(2) + " m²"}
                         width={a}
                         y={b * 0.53}
                         fontSize={Math.min(13, a / 6.6)}
@@ -264,7 +437,59 @@ export default function Plan({
               </Group>
             );
           })}
-          {start.length > 0 &&
+          {preset && (
+            <Rect
+              listening={false}
+              x={point[0] * S}
+              y={point[1] * S}
+              width={preset.w * S}
+              height={preset.h * S}
+              fill="#00796744"
+              stroke="#00664c"
+            />
+          )}
+          {sketch && (
+            <Line
+              points={[...vertices, point].flat().map((v) => v * S)}
+              listening={false}
+              stroke="#008875"
+              strokeWidth={2}
+            />
+          )}
+          {tool === "Plot" &&
+            vertices.map(([x, y], j) => (
+              <Circle
+                key={j}
+                x={x * S}
+                y={y * S}
+                radius={5}
+                fill="#006755"
+                draggable
+                onPointerDown={(e) => {
+                  e.cancelBubble = true;
+                }}
+                onDragEnd={(e) =>
+                  points(
+                    vertices.map((p, k) =>
+                      j === k
+                        ? [snap(e.target.x() / S), snap(e.target.y() / S)]
+                        : p,
+                    ),
+                  )
+                }
+              />
+            ))}
+          {tool === "Measure" && start.length > 0 && (
+            <Line
+              stroke="#eb6428"
+              strokeWidth={2}
+              points={[...start, ...(lineEnd.length ? lineEnd : point)].map(
+                (v) => v * S,
+              )}
+            />
+          )}
+          {tool !== "Measure" &&
+            start.length > 0 &&
             (["Pipe", "Wire"].includes(tool) ? (
               line(
                 [...start, ...point].map((n) => n * S),
@@ -290,7 +515,31 @@ export default function Plan({
       >
         Fit · {Math.round(zoom * 100)}%
       </button>
-      <small className="coords">{point.join(" , ")} m · 100 mm snap</small>
+      <small className="coords">
+        {start.length
+          ? measure(start, lineEnd.length ? lineEnd : point)
+          : point.join(" , ") + " m · 100 mm snap"}
+      </small>
+      {sketch && (
+        <div className="sketch bar">
+          {tool === "Plot" && (
+            <button onClick={() => points(footprint(m))}>Edit outline</button>
+          )}
+          <button onClick={() => points(vertices.slice(0, -1))}>
+            Undo point
+          </button>
+          <small>
+            {area(vertices).toFixed(2)} m² · {perimeter(vertices).toFixed(2)} m
+          </small>
+          <button
+            disabled={vertices.length < 3 || !area(vertices) || locked}
+            className="primary"
+            onClick={complete}
+          >
+            Close shape
+          </button>
+        </div>
+      )}
     </div>
   );
 }

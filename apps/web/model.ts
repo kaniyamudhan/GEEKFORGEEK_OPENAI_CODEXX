@@ -1,4 +1,19 @@
+export type Point = [number, number];
+export type Level = {
+  id: string;
+  name: string;
+  height: number;
+  slab: number;
+  locked: boolean;
+};
 export type Item = {
+  asset?: string;
+  finish?: string;
+  rotation?: number;
+  height?: number;
+  profile?: Point[];
+  rise?: number;
+  diameter?: number;
   id: string;
   kind: string;
   name: string;
@@ -12,6 +27,9 @@ export type Item = {
   floor: number;
 };
 export type Model = {
+  levels: Level[];
+  base: number;
+  boundary: Point[];
   schemaVersion: 1;
   width: number;
   depth: number;
@@ -22,6 +40,7 @@ export type Model = {
   waste: number;
 };
 export type Impact = {
+  collisions: string[][];
   networks: {
     floor: number;
     kind: string;
@@ -50,6 +69,9 @@ export type Impact = {
   };
 };
 export type Project = {
+  status: string;
+  favourite: number;
+  modified: string;
   id: string;
   name: string;
   location: string;
@@ -104,7 +126,35 @@ export const inr = (v: string | number) =>
   });
 export const service = (i: Item) => ["Pipe", "Wire"].includes(i.kind);
 export const opening = (i: Item) => ["Door", "Window"].includes(i.kind);
-export const stages = ["Base", "Columns", "Walls", "Services", "Furniture"];
+export const stages = [
+  "Land",
+  "Slabs",
+  "Columns",
+  "Walls",
+  "Openings",
+  "Stairs",
+  "Water",
+  "Power",
+  "Furniture",
+  "Roof",
+];
+export const finalStep = stages.length - 1;
+export const phase = (i: Item) =>
+  i.kind === "Room"
+    ? 1
+    : i.kind === "Column"
+      ? 2
+      : i.kind === "Wall"
+        ? 3
+        : opening(i)
+          ? 4
+          : i.kind === "Stair"
+            ? 5
+            : i.kind === "Pipe"
+              ? 6
+              : i.kind === "Wire"
+                ? 7
+                : 8;
 export const stage = (i: Item) =>
   i.kind === "Room"
     ? 0
@@ -127,6 +177,7 @@ export const color = (i: Item) =>
     }) as Record<string, string>
   )[i.kind] || i.color;
 export type View = {
+  roof?: boolean;
   model: Model;
   items: Item[];
   select: (s: string) => void;
