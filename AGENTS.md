@@ -1,0 +1,1 @@
+Keep default execution local. Use scripts/test.sh for the native verification suite. Keep databases, credentials, certificates, test traces and browser caches out of Git. Update tests, ENGINEERING_ASSUMPTIONS.md and IMPLEMENTATION_STATUS.md whenever calculation semantics change. Treat every design as preliminary.

@@ -1,0 +1,17 @@
+# Preliminary rules v1
+
+These are transparent demo assumptions, without professional validation or regulatory references. A qualified professional must independently check dimensions, occupancy, access, loads, concrete design, services, safety, site conditions, quantities and rates. Never use these routes to locate concealed utilities or guide drilling.
+
+| Output | Rule and scope |
+|---|---|
+| Site | Rectangular metres. 1 ft = 0.3048 m. Divide m² by 0.09290304 for ft². Top left origin, positive right and down. |
+| Layout | Two or three equal columns with 0.55, 0.85 or 1.10 m margins and a 2 m minimum bay. Room count applies to each floor. Fixed two baths, kitchen, living, parking or study and pooja. Vacant cells possible. Layouts can lack stairs or usable circulation. Room extents include wall zones. No code or budget feasibility tests. |
+| Areas and volume | Sum per-floor unions of room footprints for gross finish area. Wall m³ = 3 × union wall m² less 2.1 × door footprint m² and 1.2 × window footprint m². Opening must lie in its wall. Columns use 3 × union column m². Wall and column intersections across disciplines are not reconciled. |
+| Nominal quantities | Round bricks up from wall m³ × 500 × (1 + waste/100). Nominal column ingredients in m³ = column m³ × 1.54 × (1 + waste/100) × individual parts divided by total parts. Dry factor and brick density are illustrative constants. Never infer concrete strength. |
+| BOQ | Multiply six-decimal SI quantities by illustrative INR per m², m³ or m and round each line half up to paise. Excludes furnishing, overheads, taxes, foundations, actual labour and unmodelled items. Journal costs are separate. |
+| Service model | Straight segments use Euclidean length. Equal endpoints rounded to 1 mm connect within discipline and floor. Interior crossings create no junction. Dijkstra searches visible column buffer corners sampled 0.10 m out, up to 24 columns. Paths cannot intersect actual column footprints. This gives no clearance, slope, pressure, circuit sizing or load guarantee. Vertical height in 3D is schematic. |
+| Change | Traverse old and new parent and connected service relationships. Compare geometry, floor and host links. Flag affected purchased elements. Count modified or removed installed, in-progress and field-verified elements as rework. Block service-column intersections, changes to field-verified elements and edits to protected column geometry. States are owner-entered and have no independent verification. |
+| Allowance | New BOQ less old, plus one editable rework charge per affected installed item, plus old installed pipe and wire lengths at candidate rates assuming no reuse. Non-service demolition is a flat allowance. No separate supplier credit model. Allow two rework items per extra day, rounded up. Task order is illustrative. Returned work and affected purchased items reset to Planned at approval. |
+| Ranking | Up to 16 equal-sized swaps on one floor. Translate linked furniture and destination endpoints. Rank unblocked before blocked, then by delay and cost. No global optimum. The stage slider is an element category sequence independent of actual dates. |
+
+Validation references are the executable cases in tests/test_api.py and the independent single-bay arithmetic in BENCHMARK.md. All default rates, states and projects are fictional. ReportLab's built-in font has limited Unicode coverage. Use Latin labels for PDF output.

@@ -1,0 +1,10 @@
+*
+!package*.json
+!tsconfig.json
+!pyproject.toml
+!uv.lock
+!apps/
+!apps/api/
+!apps/web/
+apps/web/dist
+**/__pycache__

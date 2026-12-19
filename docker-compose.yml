@@ -1,0 +1,14 @@
+services:
+  sayo:
+    build: .
+    ports:
+      - "127.0.0.1:8173:8173"
+    volumes:
+      - projects:/src/local-data
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8173/api/v1/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+volumes:
+  projects:
