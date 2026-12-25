@@ -18,7 +18,7 @@ import {
   Line,
   Arc,
 } from "react-konva";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useLayoutEffect } from "react";
 import type Konva from "konva";
 import { type View, type Model, type Item, service, color } from "./model";
 const snap = (v: number) => Math.round(v * 10) / 10;
@@ -51,9 +51,10 @@ export default function Plan({
     [pan, setPan] = useState({ x: 0, y: 0 });
   const [start, set] = useState<number[]>([]),
     [point, at] = useState([0, 0]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let el = ref.current!,
       o = new ResizeObserver(() => resize([el.clientWidth, el.clientHeight]));
+    resize([el.clientWidth, el.clientHeight]);
     o.observe(el);
     return () => o.disconnect();
   }, []);

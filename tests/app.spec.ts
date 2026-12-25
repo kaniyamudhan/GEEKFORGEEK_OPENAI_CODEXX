@@ -104,33 +104,35 @@ test("draw and drag", async ({ page: p }) => {
   await click("Create project");
   const canvas = p.locator("canvas");
   await canvas.waitFor();
-  const bounds = (await canvas.boundingBox())!;
-  const x = bounds.x + bounds.width / 2,
-    y = bounds.y + bounds.height / 2;
-  await click("Draw tools");
-  async function drag(a: number, b: number, c: number, d: number) {
-    await p.mouse.move(x + a, y + b);
-    await p.mouse.down();
-    await p.mouse.move(x + c, y + d, { steps: 8 });
-    await p.mouse.up();
+  async function center() {
+    await expect.poll(() => canvas.evaluate(el => {
+      const pane = el.closest(".canvas")!;
+      return el.clientWidth === pane.clientWidth && el.clientHeight === pane.clientHeight;
+    })).toBe(true);
+    const b = (await canvas.boundingBox())!;
+    return [b.x+b.width/2,b.y+b.height/2];
   }
-  await click("Room");
-  await drag(-95, -95, 95, 95);
   await click("Draw tools");
-  const resized = (await canvas.boundingBox())!;
-  const cx = resized.x + resized.width / 2,
-    cy = resized.y + resized.height / 2;
+  await click("Room");
+  const [x,y] = await center();
+  await p.mouse.move(x-95,y-95);
+  await p.mouse.down();
+  await p.mouse.move(x+95,y+95,{steps:8});
+  await p.mouse.up();
+  await click("Draw tools");
   await click("Wall");
-  await p.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  const [cx,cy] = await center();
   await p.mouse.move(cx - 95, cy);
   await p.mouse.down();
   await p.mouse.move(cx + 95, cy, { steps: 8 });
   await p.mouse.up();
   await click("Door");
-  await p.mouse.click(cx, cy + 2);
+  const [dx,dy] = await center();
+  await p.mouse.click(dx, dy + 2);
   await expect(p.getByLabel("Element").locator("option")).toHaveCount(4);
   await click("Window");
-  await p.mouse.click(cx + 58, cy + 2);
+  const [wx,wy] = await center();
+  await p.mouse.click(wx + 58, wy + 2);
   await expect(p.getByLabel("Element").locator("option")).toHaveCount(5);
   await click("Living");
   await p.getByRole("button", { name: /Linen sofa/ }).first().click();
