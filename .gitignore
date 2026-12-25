@@ -10,3 +10,11 @@ test-results/
 *.gguf
 .pytest_cache/
 .ruff_cache/
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+*.p12
+.env.*
+!.env.example
