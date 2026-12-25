@@ -3,5 +3,5 @@ source "$(dirname "$0")/common.sh"
 .venv/bin/ruff check apps tests
 .venv/bin/python -m pytest -q
 scripts/build.sh
-npm test
+npm test -- "$@"
 .venv/bin/python scripts/restart_check.py
