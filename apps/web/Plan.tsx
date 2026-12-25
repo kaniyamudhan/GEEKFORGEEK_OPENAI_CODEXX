@@ -100,7 +100,7 @@ export default function Plan({
   }
   function draw(p: number[], host?: Item, key = tool) {
     const spec = getAsset(key);
-    if (spec) {
+    if (spec && !["Door", "Window"].includes(spec.kind)) {
       const [x, y] = p,
         id = crypto.randomUUID(),
         { kind, asset, name, w, h, height, color } = spec;
@@ -137,12 +137,21 @@ export default function Plan({
       finish();
       return;
     }
+    const openingKind = spec?.kind || tool;
     let [x, y] = start.length ? start : p,
       [w, h] = [p[0] - x, p[1] - y];
     if (sizes[tool]) [w, h] = sizes[tool];
-    else if (["Door", "Window"].includes(tool)) {
+    else if (["Door", "Window"].includes(openingKind)) {
+      if (host?.kind !== "Wall") {
+        let nearest = 0.151;
+        for (const wall of items) {
+          if (wall.kind !== "Wall") continue;
+          const distance = Math.hypot(Math.max(wall.x-x, x-wall.x-wall.w, 0), Math.max(wall.y-y, y-wall.y-wall.h, 0));
+          if (distance < nearest) { nearest = distance; host = wall; }
+        }
+      }
       if (host?.kind !== "Wall") return;
-      const size = tool === "Door" ? 0.9 : 1.2;
+      const size = spec?.w || (openingKind === "Door" ? 0.9 : 1.2);
       if (host.w >= host.h) {
         w = size;
         h = host.h;
@@ -171,12 +180,13 @@ export default function Plan({
       y,
       w,
       h,
-      kind: tool,
-      name: tool,
+      kind: openingKind,
+      asset: spec?.asset || "",
+      name: spec?.name || openingKind,
       id: crypto.randomUUID(),
       state: "Planned",
       parent:
-        ["Door", "Window"].includes(tool) ||
+        ["Door", "Window"].includes(openingKind) ||
         (tool !== "Column" && host?.kind === "Room")
           ? host?.id || null
           : null,

@@ -17,9 +17,38 @@ test("duplex and project lifecycle", async ({ page: p }) => {
   await click("Try demo");
   await p.locator("canvas").waitFor();
   await shot("plan");
+  await click("Split");
+  await p.locator("canvas[data-engine]").waitFor();
+  await shot("split");
+  await click("Plan");
   await click("Products");
   await p.getByLabel("Product category").selectOption("Kitchen");
   await shot("products");
+  await click("Kitchen");
+  await expect(p.getByText("Kitchen · catalogue")).toBeVisible();
+  await expect(p.getByText("Kitchen mixer tap")).toBeVisible();
+  await expect(p.getByText("Granite countertop")).toBeVisible();
+  await shot("kitchen-context");
+  await click("Bedroom");
+  await expect(p.locator(".shelf").getByText("Queen bed")).toBeVisible();
+  await click("Bathroom");
+  await expect(p.getByText("Freestanding bathtub")).toBeVisible();
+  await expect(p.getByText("Western toilet")).toBeVisible();
+  await shot("bathroom-context");
+  await click("Rainwater");
+  await expect(p.getByText("Preliminary rainwater estimate")).toBeVisible();
+  await expect(p.getByText("57,600 L potential annual collection")).toBeVisible();
+  await shot("rainwater-context");
+  const kitchenRoom = await p
+    .getByLabel("Element")
+    .locator("option")
+    .filter({ hasText: "Kitchen" })
+    .first()
+    .getAttribute("value");
+  await p.getByLabel("Element").selectOption(kitchenRoom || "");
+  await expect(p.locator(".shelf h3")).toHaveText("Kitchen · room kit");
+  await expect(p.locator(".shelf").getByText("Kitchen mixer tap")).toBeVisible();
+  await p.getByLabel("Element").selectOption("");
   await click("Products");
   await click("3D");
   await p.locator("canvas[data-engine]").waitFor();
@@ -55,6 +84,9 @@ test("duplex and project lifecycle", async ({ page: p }) => {
   await p.waitForTimeout(360);
   await p.keyboard.up("KeyD");
   await shot("walk");
+  await click("Stats");
+  console.log("Walk sample", await p.locator(".coords").textContent());
+  await click("Stats");
   await p
     .getByLabel("Teleport to room")
     .selectOption({ label: "Ground · Oak stair" });
@@ -95,13 +127,16 @@ test("custom outline, measurements and furniture recovery", async ({
     p.getByRole("button", { name, exact: true }).click({ timeout: 9000 });
   await p.goto("/");
   await click("Try demo");
+  await p.locator("canvas").waitFor();
   await click("Projects");
+  await expect(p.getByRole("button", { name: "New project" })).toBeVisible({ timeout: 20000 });
   await click("New project");
   await click("Blank plot");
   await p.getByLabel("Project name").fill("Bespoke");
   await click("Create project");
   const canvas = p.locator("canvas");
   await canvas.waitFor();
+  await click("Draw tools");
   async function mark(dx: number, dy: number) {
     const b = (await canvas.boundingBox())!;
     await p.mouse.click(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy);
@@ -166,4 +201,18 @@ test("room overlap diagnostics identify both rooms and undo restores the design"
   await p.screenshot({ path: "evidence/v2-diagnostics.png" });
   await p.getByText("Undo edit").click();
   await expect(p.getByText("R1 · Saved")).toBeVisible();
+});
+
+test("georeference demo and compare survey", async ({page})=>{
+ await page.goto("/");
+ await page.getByRole("button",{name:"Try demo"}).click();
+ await page.getByText("Land · WGS84 survey").click();
+ await page.getByLabel("Origin · longitude, latitude").fill("80,13");
+ await page.getByLabel("Field area").fill("176");
+ await page.getByText("Apply survey").click();
+ await expect(page.getByText(/design − field 0.39/)).toBeVisible();
+ const url=await page.getByText("Export private GeoJSON").getAttribute("href");
+ const ring=JSON.parse(decodeURIComponent(url!.split(",")[1])).geometry.coordinates[0];
+ expect(ring[0]).toEqual(ring.at(-1));
+ await page.screenshot({path:"evidence/survey.png"});
 });

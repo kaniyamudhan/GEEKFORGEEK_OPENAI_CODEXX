@@ -27,6 +27,7 @@ export type Item = {
   floor: number;
 };
 export type Model = {
+  survey?: {lon:number;lat:number;source:string;original:Point[];measured:number|null}|null;
   levels: Level[];
   base: number;
   boundary: Point[];

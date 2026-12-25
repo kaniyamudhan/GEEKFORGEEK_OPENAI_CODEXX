@@ -1,3 +1,4 @@
+import {canopy,surround} from "./exterior";
 import * as T from "three";
 import { type View, type Point, service, opening, color } from "./model";
 import { footprint, elevation } from "./design";
@@ -20,7 +21,7 @@ export function construct(
   gap: number,
   kit: Kit,
   night: boolean,
-  interactions: Record<string, boolean>,
+  interactions: Record<string, boolean>, style="Clay",
 ) {
   const { model: m, items, marks, selected } = view,
     { mat, box, rod, prism } = kit;
@@ -41,7 +42,7 @@ export function construct(
     night ? 0x8eaacf : 0xffebcd,
     night ? 0.68 : 2.18,
   );
-  sun.position.set(-6, 17, 10);
+  sun.position.set(-9, 15, -6);
   sun.target.position.set(w / 2, 0, d / 2);
   sun.castShadow = true;
   const R = Math.max(w, d, m.floors * 4);
@@ -68,15 +69,15 @@ export function construct(
   prism(scene, ground, m.base - 0.39, 0.17, mat("#96ad86", "Stone"));
   // Surroundings are presentation context, outside the project footprint and takeoff.
   if (mode === "Exterior" || walk) {
-    const land = mat("#a9b690", "Stone");
+    const land = mat("#809661");
     box(
       scene,
       w / 2,
       m.base - 0.52,
       d / 2,
-      Math.max(w + 18, 62),
+      300,
       0.23,
-      Math.max(d + 18, 62),
+      300,
       land,
     );
     const bark = mat("#856443", "Oak");
@@ -135,6 +136,7 @@ export function construct(
     if (!group.visible) continue;
     const height = level.height - (m.levels[f + 1]?.slab ?? level.slab);
     const onFloor = items.filter((i) => i.floor === f);
+    if(mode==="Exterior" && view.roof!==false && style!=="Flat" && f===m.floors-1)canopy(group,onFloor,level.height,kit,style==="Clay");
     const stairHoles = items.filter(
       (i) => i.floor === f - 1 && i.kind === "Stair",
     );
@@ -271,7 +273,7 @@ export function construct(
         if (walk) continue;
         const len = Math.hypot(a, b),
           radius = (i.diameter || 0.055) / 2;
-        const z = i.rise || (k === "Pipe" ? height + 0.045 : height + 0.115);
+        const z = i.rise || height - radius - (k === "Pipe" ? .15 : .04);
         const run = rod(g, x + a / 2, z, y + b / 2, radius, len, mat(tint));
         run.quaternion.setFromUnitVectors(
           new T.Vector3(0, 1, 0),
@@ -360,6 +362,10 @@ export function construct(
           frame.name = o.id;
           frame.position.set(start, bottom, 0);
           g.add(frame);
+          if(mode==="Exterior" && (!door || f===0)){
+            const side=horizontal?(y<.6?-1:y+b>d-.6?1:0):(x<.6?1:x+a>w-.6?-1:0);
+            if(side)surround(frame,kit,span,side,door);
+          }
           const F = cut ? (door ? 1.13 : 0.59) : 2.1 - bottom;
           const edge =
             marks[o.id] || selected === o.id

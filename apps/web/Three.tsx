@@ -27,6 +27,7 @@ export default function Scene(
   const el = useRef<HTMLDivElement>(null),
     renderer = useRef<T.WebGLRenderer | null>(null),
     last = useRef<{ mode: string; pose: number[] }>({ mode: "", pose: [] });
+  const [style, setStyle] = useState("Clay");
   const [night, dusk] = useState(false),
     [gap, explode] = useState(2.4),
     [quality, preset] = useState("Performance"),
@@ -82,7 +83,7 @@ export default function Scene(
           : 1
         : Math.min(devicePixelRatio, quality === "Ultra" ? 2 : 1.35),
     );
-    r.shadowMap.enabled = !low;
+    r.shadowMap.enabled = !low || mode === "Exterior";
     r.shadowMap.type = T.PCFShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.15;
@@ -95,6 +96,7 @@ export default function Scene(
       kit,
       night,
       states.current,
+      style,
     );
     if (quality === "Ultra") sun.shadow.mapSize.set(2048, 2048);
     const c = new T.PerspectiveCamera(walk ? 72 : 38, 1, 0.035, 1200);
@@ -128,14 +130,14 @@ export default function Scene(
         ].join(" · ");
     }
     function fit() {
-      const l = Math.max(m.width / Math.min(1, c.aspect), m.depth, H * 1.25);
+      const l = Math.max(m.width, m.depth, H * 1.25);
       const offset =
         mode === "Front"
           ? new T.Vector3(0, 0, -1)
           : mode === "Side"
             ? new T.Vector3(1, 0, 0)
             : mode === "Exterior"
-              ? new T.Vector3(-0.66, 0.31, -1)
+              ? new T.Vector3(-1, 0.29, -0.76)
               : new T.Vector3(
                   0.53,
                   mode === "Dollhouse" ? 1.32 : 0.84,
@@ -145,8 +147,29 @@ export default function Scene(
         .copy(center)
         .addScaledVector(
           offset.normalize(),
-          l * (mode === "Exploded" ? 2.22 : 1.89),
+          l * (mode === "Exploded" ? 2.22 : mode === "Exterior" ? 1.57 : 1.89),
         );
+      // Fit the projected building envelope even in a narrow split pane.
+      const right = new T.Vector3().crossVectors(c.up, offset).normalize();
+      const up = new T.Vector3().crossVectors(offset, right);
+      const slope = Math.tan(T.MathUtils.degToRad(c.fov / 2));
+      let distance = c.position.distanceTo(center);
+      for (const x of [-0.5, m.width + 0.5])
+        for (const z of [-0.5, m.depth + 0.5])
+          for (const y of [m.base - 0.4, m.base + H]) {
+            const corner = new T.Vector3(x, y, z).sub(center);
+            distance = Math.max(
+              distance,
+              corner.dot(offset) +
+                (1.06 *
+                  Math.max(
+                    Math.abs(corner.dot(right)) / c.aspect,
+                    Math.abs(corner.dot(up)),
+                  )) /
+                  slope,
+            );
+          }
+      c.position.copy(center).addScaledVector(offset, distance);
       control?.target.copy(center);
     }
     if (control) {
@@ -168,6 +191,9 @@ export default function Scene(
         } else fit();
         control.update();
         first = false;
+      } else if (control) {
+        fit();
+        control.update();
       }
       render();
     });
@@ -370,6 +396,7 @@ export default function Scene(
     floor,
     gap,
     quality,
+    style,
     night,
     reset,
   ]);
@@ -457,6 +484,17 @@ export default function Scene(
             </button>
           </>
         )}
+        {mode === "Exterior" && (
+          <select
+            aria-label="Illustrative roof"
+            value={style}
+            onChange={(e) => setStyle(e.target.value)}
+          >
+            {["Clay", "Slate", "Flat"].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        )}
         <button aria-label="Day or night" onClick={() => dusk(!night)}>
           {night ? <Sun /> : <Moon />}
         </button>
@@ -471,6 +509,11 @@ export default function Scene(
         </select>
         <button onClick={() => show(!stats)}>Stats</button>
       </div>
+      {mode === "Exterior" && (
+        <small className="float">
+          Illustrative roof, surrounds and landscape · excluded from BOQ
+        </small>
+      )}
       {error && <div className="float error">{error}</div>}
       <div className="coords" hidden={!stats} ref={info} />
       {mode === "Exploded" && (

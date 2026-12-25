@@ -1,3 +1,4 @@
+import Survey from "./Survey";
 import { Furnish } from "./Furnish";
 import { Library, Levels } from "./Library";
 import {
@@ -17,6 +18,18 @@ import {
   PanelRight,
   Footprints,
   Maximize,
+  Utensils,
+  BedDouble,
+  Bath,
+  Sofa as SofaIcon,
+  Droplets,
+  CloudRain,
+  Cable as CableIcon,
+  House,
+  Trees,
+  Ruler as RulerIcon,
+  Shapes as ShapesIcon,
+  Waves,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
@@ -143,10 +156,13 @@ export default function Studio({
     [before, compare] = useState(false);
   const floor = Math.min(m.floors - 1, floorIndex);
   const [panel, dock] = useState(""),
+    [contextCategory, setContextCategory] = useState(""),
+    [libraryRevision, resetLibrary] = useState(0),
     [side, inspect] = useState(true),
     [mode, display] = useState("Stacked"),
     [play, animate] = useState(false),
     [hidden, hide] = useState<string[]>([]);
+  const [split,divide]=useState(false);
   const walk = three && mode === "Walk";
   function go(f: number) {
     level(f);
@@ -155,7 +171,7 @@ export default function Studio({
     setTool("Select");
   }
   function changeMode(k: string) {
-    view(true);
+    divide(false);view(true);
     display(k);
     dock("");
     if (
@@ -191,6 +207,13 @@ export default function Studio({
     [busy, wait] = useState(false);
   const dirty = JSON.stringify(p.model) !== JSON.stringify(m),
     item = m.items.find((i) => i.id === selected);
+  useEffect(() => {
+    if (!three && item?.kind === "Room") {
+      setContextCategory("");
+      dock("products");
+      inspect(true);
+    }
+  }, [selected]);
   const edit = (next: Model) => {
     if (next.items.length > 400) {
       warn("Design limit is 400 elements. Try a smaller floor.");
@@ -329,6 +352,12 @@ export default function Studio({
     items,
     select: (id: string) => {
       select(id);
+      const chosen = m.items.find((i) => i.id === id);
+      if (chosen?.kind === "Room") {
+        setContextCategory("");
+        dock("products");
+        inspect(true);
+      }
       if (three && id) locate(id);
     },
     selected: baseline ? "" : selected,
@@ -378,7 +407,7 @@ export default function Studio({
         <button
           className={!three ? "active" : ""}
           onClick={() => {
-            view(false);
+            divide(false);view(false);
             dock("");
           }}
         >
@@ -392,6 +421,7 @@ export default function Studio({
           <Box />
           3D
         </button>
+        <button className={split?"active":""} onClick={()=>{changeMode("Dollhouse");divide(true);setTool("Select")}}>Split</button>
         <button onClick={() => changeMode("Walk")}>
           <Footprints />
           Walk
@@ -438,39 +468,56 @@ export default function Studio({
       <div className="bench">
         {!three && (
           <nav className="tools">
-            <button
-              className={panel === "products" ? "active" : ""}
-              onClick={() => dock(panel === "products" ? "" : "products")}
-            >
-              <LayoutGrid />
-              Products
-            </button>
-            {Object.entries(tools).map(([t, I]) => (
+            {([
+              ["Products", LayoutGrid], ["Kitchen", Utensils], ["Bedroom", BedDouble], ["Bathroom", Bath],
+              ["Living", SofaIcon], ["Water", Droplets], ["Rainwater", CloudRain],
+              ["Drainage", Waves], ["Electrical", CableIcon], ["Architecture", House],
+              ["Garden", Trees], ["Measurements", RulerIcon], ["Custom", ShapesIcon],
+            ] as const).map(([category, I]) => (
               <button
-                key={t}
-                className={t === tool ? "active" : ""}
+                key={category}
+                className={contextCategory === category ? "active" : ""}
                 onClick={() => {
-                  setTool(t);
+                  if (category === "Measurements") {
+                    setContextCategory("");
+                    setTool("Measure");
+                    dock("");
+                    return;
+                  }
+                  if (category === "Products") {
+                    if (item?.kind === "Room") select("");
+                    resetLibrary((n) => n + 1);
+                  }
+                  setContextCategory(category === "Products" ? "" : category);
+                  dock("products");
+                  inspect(true);
+                  setTool("Select");
                   time(finalStep);
                   plumb(true);
                   wire(true);
                 }}
               >
                 <I />
-                {t}
+                {category}
               </button>
             ))}
+            <button onClick={() => dock(panel === "tools" ? "" : "tools")}><LayoutGrid />Draw tools</button>
           </nav>
         )}
         {panel === "products" && !three && (
           <Library
+            key={contextCategory + "-" + libraryRevision}
             tool={tool}
+            room={!contextCategory && item?.kind === "Room" ? item.name : undefined}
+            context={contextCategory}
+            items={m.items}
             pick={(k) => {
               setTool(k);
               time(finalStep);
             }}
           />
         )}
+        {panel === "tools" && !three && <nav className="tools secondaryTools">{Object.entries(tools).map(([t, I]) => <button key={t} className={t === tool ? "active" : ""} onClick={() => { setTool(t); time(finalStep); }}>{<I />}{t}</button>)}</nav>}
         {panel === "floors" && (
           <Levels m={m} edit={edit} f={floor} go={go} item={item} />
         )}
@@ -555,7 +602,7 @@ export default function Studio({
               </div>
             )}
             <Suspense fallback="Loading studio…">
-              {three ? (
+              {three && <div style={{position:"absolute",inset:split?"0 0 0 50%":"0",overflow:"hidden"}}>
                 <Three
                   {...props}
                   floor={visibleFloor}
@@ -563,16 +610,17 @@ export default function Studio({
                   changeMode={changeMode}
                   projectId={p.id}
                 />
-              ) : (
+              </div>}
+              {(!three||split)&&<div style={{position:"absolute",inset:split?"0 50% 0 0":"0",overflow:"hidden"}}>
                 <Plan
                   key={floor + tool}
                   {...props}
-                  currentFloor={visibleFloor}
+                  items={props.items.filter(i=>i.floor===visibleFloor)} currentFloor={visibleFloor}
                   tool={baseline ? "Pan" : tool}
                   edit={baseline ? () => {} : edit}
                   finish={() => setTool("Select")}
                 />
-              )}
+              </div>}
             </Suspense>
           </div>
           <div className="bar sub">
@@ -659,6 +707,7 @@ export default function Studio({
                   {(area(footprint(m)) / 0.09290304).toFixed(1)} ft² ·{" "}
                   {perimeter(footprint(m)).toFixed(2)} m perimeter
                 </p>
+                <Survey m={m} edit={edit}/>
                 {m.boundary.length > 0 && (
                   <details>
                     <summary>Plot coordinates</summary>

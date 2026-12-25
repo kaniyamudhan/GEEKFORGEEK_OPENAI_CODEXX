@@ -116,7 +116,23 @@ class Level(Strict):
     locked: bool = False
 
 
+class Survey(Strict):
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-85, le=85)
+    source: str = Field(min_length=1, max_length=100)
+    original: list[tuple[float, float]] = Field(min_length=3, max_length=100)
+    measured: float | None = Field(default=None, gt=0, le=10000)
+
+    @model_validator(mode="after")
+    def validate_ring(self):
+        if (any(abs(x)>180 or abs(y)>85 for x,y in self.original)
+                or not Polygon(self.original).is_valid):
+            raise ValueError("Invalid survey coordinates")
+        return self
+
+
 class Model(Strict):
+    survey: Survey | None = None
     schemaVersion: Literal[1] = 1
     width: float = Field(ge=2, le=100)
     depth: float = Field(ge=2, le=100)

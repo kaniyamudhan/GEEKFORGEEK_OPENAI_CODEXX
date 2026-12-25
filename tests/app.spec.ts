@@ -94,6 +94,7 @@ test("engineer change workflow", async ({ page: p }) => {
 test("draw and drag", async ({ page: p }) => {
   await p.goto("/");
   await p.getByText("Try demo").click();
+  await p.locator("canvas").waitFor();
   const click = (name: string) =>
     p.getByRole("button", { name, exact: true }).click();
   await click("Projects");
@@ -106,6 +107,7 @@ test("draw and drag", async ({ page: p }) => {
   const bounds = (await canvas.boundingBox())!;
   const x = bounds.x + bounds.width / 2,
     y = bounds.y + bounds.height / 2;
+  await click("Draw tools");
   async function drag(a: number, b: number, c: number, d: number) {
     await p.mouse.move(x + a, y + b);
     await p.mouse.down();
@@ -114,15 +116,26 @@ test("draw and drag", async ({ page: p }) => {
   }
   await click("Room");
   await drag(-95, -95, 95, 95);
+  await click("Draw tools");
+  const resized = (await canvas.boundingBox())!;
+  const cx = resized.x + resized.width / 2,
+    cy = resized.y + resized.height / 2;
   await click("Wall");
-  await drag(-95, 0, 95, 0);
+  await p.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await p.mouse.move(cx - 95, cy);
+  await p.mouse.down();
+  await p.mouse.move(cx + 95, cy, { steps: 8 });
+  await p.mouse.up();
   await click("Door");
-  await p.mouse.click(x - 40, y + 2);
+  await p.mouse.click(cx, cy + 2);
+  await expect(p.getByLabel("Element").locator("option")).toHaveCount(4);
   await click("Window");
-  await p.mouse.click(x + 40, y + 2);
-  await click("Sofa");
-  await p.mouse.click(x - 40, y + 36);
-  await drag(-32, 40, -10, 45);
+  await p.mouse.click(cx + 58, cy + 2);
+  await expect(p.getByLabel("Element").locator("option")).toHaveCount(5);
+  await click("Living");
+  await p.getByRole("button", { name: /Linen sofa/ }).first().click();
+  const furnished = (await canvas.boundingBox())!;
+  await p.mouse.click(furnished.x + furnished.width / 2, furnished.y + furnished.height / 2 + 60);
   await expect(p.getByLabel("Element").locator("option")).toHaveCount(6);
   await click("Review changes");
   await click("Approve revision");

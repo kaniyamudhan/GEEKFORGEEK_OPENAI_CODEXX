@@ -1,8 +1,12 @@
-# SAYO 2.0 handoff
+# SAYO 3.0 handoff
 
 The upgraded native server runs on http://127.0.0.1:8173. Run scripts/stop.sh and scripts/start.sh to restart. The API binds to loopback and serves compiled assets in apps/web/dist. Refresh any old browser tab. The release adds no paid or remote runtime dependencies. Baseline Git checkpoint points at 4336fff. Baseline and updated screenshots, browser traces, private backup copies and test databases are deliberately ignored by Git. Treat evidence/ as private.
 
 ## Verification
+
+- The 3.0 regression pass completed after the contextual catalog changes: Ruff passed, 13 Pytest tests passed, the TypeScript/Vite build passed, eight Playwright tests passed, and the two-process session/project restart check passed. Browser evidence: `evidence/v3-suite.log`; contextual screenshots: `evidence/v2-kitchen-context.png`, `evidence/v2-bathroom-context.png` and `evidence/v2-rainwater-context.png` (all ignored/private).
+- A pre-3.0 checkpoint branch `checkpoint/sayo-before-3-1797667842` points to the previous committed state.
+- 3.0 adds room/discipline catalogue navigation, room-context selection, 70+ procedural catalogue entries, host-wall opening placement, water/rainwater/energy product groups and a user-assumption rainwater yield panel. These are local procedural models and conceptual service routes. Read the v3 status and assumptions before demonstrating; fixture-to-network typed ports, network validation, local rainfall data and manufacturer-grade photoreal assets are still outstanding.
 
 - 13 Pytest cases passed. Ruff and the production TypeScript/Vite build passed. Eight Playwright cases passed, comprising five Chromium workflows and three algorithm tests. The final run is in evidence/v2-suite.log. An isolated two-process restart check verified session and model persistence.
 - Three.js ran through software WebGL. First nonempty 3D frame in the existing engineer browser case took 1890 ms including click and lazy loading in one run. This does not establish interactive frame rate. A physical GPU, phone, Docker and Windows were not tested. Build warnings cover a large lazy chunk and ignored client directives. The test client still reports an httpx adapter deprecation.

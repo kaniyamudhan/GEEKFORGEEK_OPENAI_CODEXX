@@ -1,0 +1,5 @@
+# 4.0 preview · local verification
+
+Baseline scripts/test.sh passed 13 Python and 8 Playwright tests. Final run passed Ruff, 14 Python tests, TypeScript/Vite build, 10 Playwright tests and restart persistence. One Starlette test client deprecation warning and bundler directive warnings remain. Intermediate attempts exposed demo navigation timing, a missed wall hit and an interrupted test server. Final evidence is local in evidence/v4.log, v2-Exterior.png, v2-split.png and survey.png under evidence/.
+
+Headless Chromium SwiftShader on 8 logical processors and 6.8 GiB RAM took 1327 ms to first 3D view including click and chunk load. A single walkthrough sample measured 3 FPS, 727 draw calls and 42,204 triangles. This is slow. No hardware GPU or sustained benchmark. Screenshot review confirmed the revised split framing. Tests exercise projection, preserved survey data, demo anchoring, area difference and GeoJSON ring closure. CSV import, independent GIS compatibility, all roof shapes and service clearances remain unverified.

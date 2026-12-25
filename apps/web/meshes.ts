@@ -17,7 +17,16 @@ export function palette(low: boolean) {
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       g.fillStyle = "#fff";
       g.fillRect(0, 0, n, n);
-      if (kind === "Oak") {
+      if(kind==="Shingle"){
+        for(let j=0;j<4;j++)for(let i=-1;i<6;i++){
+          const x=(i+j%2*.5)*n/6,y=j*n/4;
+          const grad=g.createLinearGradient(0,y,0,y+n/4);
+          grad.addColorStop(0,"#585858");grad.addColorStop(.2,"#aaa");grad.addColorStop(1,"#eee");
+          g.fillStyle=grad;g.fillRect(x,y,n/6+1,n/4);
+          g.fillStyle="rgba(0,0,0,"+rnd()*.2+")";g.fillRect(x,y,n/6,n/4);
+          g.fillStyle="#555";g.fillRect(x,y,1,n/4);
+        }
+      }else if (kind === "Oak") {
         for (let i = 0; i < 8; i++) {
           const y = (n * i) / 8;
           g.fillStyle = "rgba(105,61,21," + rnd() * 0.19 + ")";
@@ -88,7 +97,7 @@ export function palette(low: boolean) {
         depthWrite: alpha === 1,
         side: T.DoubleSide,
       });
-      if (["Fabric", "Oak", "Stone", "Tile"].includes(finish))
+      if (["Shingle","Fabric", "Oak", "Stone", "Tile"].includes(finish))
         material.map = texture(finish);
       if (finish === "Screen") {
         material.map = texture(finish);
@@ -224,7 +233,7 @@ export function palette(low: boolean) {
       list.clear();
     }
   }
-  return { box, rod, oval, mat, prism, clear, textures };
+  return { shapes, box, rod, oval, mat, prism, clear, textures };
 }
 export type Kit = ReturnType<typeof palette>;
 export type Action = {
@@ -391,6 +400,58 @@ export function furnish(
       c(-w * 0.15, h + 0.054, 0, 0.136, 0.035, wood);
       c(-w * 0.15, h + 0.145, 0, 0.061, 0.18, white, 0.039);
     }
+  } else if (a === "base-cabinets" || a === "wall-cabinets") {
+    const wallCabinet = a === "wall-cabinets",
+      bodyH = wallCabinet ? H : Math.max(0.62, H - 0.08),
+      y = wallCabinet ? H * 0.5 : bodyH * 0.5;
+    b(0, y, 0, w * 0.98, bodyH, d * 0.94, main, 0.025);
+    const count = Math.max(2, Math.round(w / 0.58));
+    for (let n = 0; n < count; n++) {
+      const x = (n - (count - 1) / 2) * (w / count);
+      b(x, y, d * 0.485, w / count - 0.025, bodyH * 0.94, 0.025, wood, 0.012);
+      b(x + w / count * 0.34, y, d * 0.512, 0.025, 0.11, 0.025, brass, 0.012);
+    }
+    if (!wallCabinet) b(0, bodyH + 0.03, 0, w, 0.06, d, mat("#7c807a", "Stone"), 0.012);
+  } else if (a === "granite-slab") {
+    b(0, H * 0.92, 0, w, H * 0.14, d, mat(tint, "Stone"), 0.018);
+    b(0, H * 0.46, 0, w * 0.92, H * 0.78, d * 0.82, mat("#a99987", "Stone"), 0.018);
+  } else if (a === "cooktop") {
+    b(0, H * 0.35, 0, w, H * 0.35, d, dark, 0.025);
+    for (const x of [-w * 0.27, w * 0.27]) for (const z of [-d * 0.22, d * 0.22]) {
+      c(x, H * 0.68, z, Math.min(w, d) * 0.17, H * 0.12, steel, Math.min(w, d) * 0.17);
+      c(x, H * 0.76, z, Math.min(w, d) * 0.105, H * 0.04, dark, Math.min(w, d) * 0.105);
+    }
+  } else if (a === "chimney") {
+    b(0, H * 0.18, 0, w, H * 0.22, d, steel, 0.035);
+    b(0, H * 0.65, -d * 0.25, w * 0.48, H * 0.65, d * 0.42, steel, 0.025);
+    b(0, H * 0.98, -d * 0.25, w * 0.28, H * 0.08, d * 0.32, dark, 0.012);
+  } else if (a === "microwave") {
+    b(0, H * 0.5, 0, w, H, d, steel, 0.035);
+    b(-w * 0.04, H * 0.52, d * 0.515, w * 0.76, H * 0.62, 0.018, dark, 0.025);
+    b(w * 0.4, H * 0.68, d * 0.53, w * 0.08, 0.035, 0.018, brass, 0.008);
+  } else if (a === "air-conditioner") {
+    b(0, H * 0.5, 0, w, H, d * 0.8, white, 0.06);
+    b(0, H * 0.2, d * 0.405, w * 0.8, 0.025, 0.012, steel, 0.006);
+    for (let n = 0; n < 7; n++) b((n - 3) * w * 0.1, H * 0.2, d * 0.42, 0.012, H * 0.09, 0.018, dark, 0.004);
+  } else if (a === "curtains") {
+    c(0, H * 0.96, 0, 0.018, w, steel).rotation.z = Math.PI / 2;
+    for (const side of [-1, 1]) {
+      const panel = b(side * w * 0.24, H * 0.52, 0, w * 0.45, H * 0.9, d * 0.22, fabric, 0.04);
+      for (let n = 1; n < 5; n++) b(side * w * (0.05 + n * 0.07), H * 0.52, d * 0.12, 0.018, H * 0.85, 0.018, mat("#ffffff", "Fabric", 0.3));
+    }
+  } else if (a === "bathroom-mirror") {
+    b(0, H * 0.5, 0, w, H, d * 0.3, steel, 0.035);
+    b(0, H * 0.5, d * 0.17, w * 0.92, H * 0.9, 0.014, mat("#8cb4b7", "Metal"), 0.025);
+  } else if (a === "health-faucet") {
+    c(0, H * 0.15, 0, 0.07, H * 0.2, steel);
+    c(0, H * 0.5, 0, 0.018, H * 0.58, steel);
+    c(0, H * 0.88, 0, 0.018, H * 0.14, steel);
+    c(0, H * 0.91, d * 0.15, 0.035, 0.04, steel);
+  } else if (a === "bathtub") {
+    b(0, H * 0.42, 0, w, H * 0.8, d, white, 0.18);
+    b(0, H * 0.66, 0, w * 0.79, H * 0.27, d * 0.75, mat("#b9c9c6", "Tile"), 0.12);
+    c(w * 0.35, H * 0.68, -d * 0.3, 0.022, 0.5, steel);
+    c(w * 0.35, H * 0.92, -d * 0.3, 0.075, 0.04, steel);
   } else if (i.kind === "Counter" || a === "basin") {
     const h = 0.87;
     b(0, h / 2, 0, w - 0.04, h, d - 0.055, main);
@@ -413,6 +474,53 @@ export function furnish(
         for (const side of [-1, 1])
           c(w * 0.25 + side * 0.15, 0.949, 0, 0.108, 0.017, steel);
       }
+    }
+  } else if (a === "kitchen-tap" || a === "bathroom-tap") {
+    const radius = Math.min(w, d) * 0.19;
+    c(0, 0.09, 0, radius, 0.08, steel);
+    c(0, 0.34, 0, radius * 0.27, 0.46, steel);
+    c(0, 0.55, -d * 0.11, radius * 0.27, d * 0.3, steel).rotation.x = Math.PI / 2;
+    c(0, 0.49, -d * 0.25, radius * 0.25, 0.08, steel, 0.015);
+    ball(0, 0.49, 0, radius * 1.7, 0.035, radius * 1.7, brass);
+  } else if (["overhead-tank", "collection-tank", "sump"].includes(a || "")) {
+    const underground = a === "sump";
+    if (underground) {
+      b(0, H * 0.5, 0, w, H, d, mat("#a99a80", "Stone"), 0.06);
+      b(0, H * 0.94, 0, w * 0.72, 0.09, d * 0.72, steel, 0.025);
+      b(0, H * 0.885, 0, w * 0.56, 0.025, d * 0.56, dark, 0.012);
+    } else {
+      c(0, H * 0.5, 0, Math.min(w, d) * 0.48, H * 0.88, mat(tint, "Paint"), Math.min(w, d) * 0.48);
+      c(0, H * 0.94, 0, Math.min(w, d) * 0.48, 0.12, steel, Math.min(w, d) * 0.48);
+      for (const side of [-1, 1])
+        b(side * w * 0.26, H * 0.57, 0, 0.018, H * 0.61, d * 0.87, mat("#ffffff", "Paint", 0.35));
+      c(w * 0.3, H * 0.12, 0, 0.045, 0.12, steel);
+    }
+  } else if (a === "roof-gutter") {
+    b(0, 0.11, 0, w, 0.08, d, steel, 0.025);
+    b(0, 0.04, d * 0.33, w, 0.1, d * 0.08, steel, 0.02);
+    for (const x of [-0.38, 0, 0.38]) c(w * x, 0.02, 0, 0.025, 0.2, dark);
+  } else if (a === "downpipe") {
+    c(0, H / 2, 0, Math.min(w, d) * 0.39, H, mat(tint, "Metal"));
+    for (const y of [0.15, 0.5, 0.85]) if (H > 0.7) b(w * 0.44, H * y, 0, 0.07, 0.08, d * 0.62, steel, 0.015);
+  } else if (["leaf-filter", "first-flush", "filter-chamber", "water-pump"].includes(a || "")) {
+    b(0, H * 0.48, 0, w * 0.86, H * 0.82, d * 0.86, mat(tint, "Metal"), 0.045);
+    for (const side of [-1, 1]) {
+      c(side * w * 0.5, H * 0.63, 0, Math.min(d, H) * 0.13, 0.1, steel, Math.min(d, H) * 0.13).rotation.z = Math.PI / 2;
+      c(side * w * 0.5, H * 0.63, 0, 0.045, w * 0.13, steel).rotation.z = Math.PI / 2;
+    }
+    b(0, H * 0.12, 0, w * 0.7, 0.06, d * 0.7, dark, 0.018);
+  } else if (a === "socket") {
+    b(0, H * 0.5, 0, w, H, 0.035, white, 0.025);
+    for (const x of [-w * 0.18, w * 0.18]) c(x, H * 0.52, 0.026, 0.018, H * 0.2, steel);
+  } else if (a === "ceiling-light") {
+    c(0, 0.015, 0, Math.min(w, d) * 0.5, 0.03, brass);
+    ball(0, -0.015, 0, w * 0.68, 0.035, d * 0.68, mat("#ffe9b5", "Glow"));
+  } else if (a === "ceiling-fan") {
+    c(0, H * 0.35, 0, 0.07, H * 0.62, steel);
+    c(0, H * 0.68, 0, 0.21, 0.12, steel);
+    for (let n = 0; n < 3; n++) {
+      const blade = b(0, H * 0.67, 0.37, 0.15, 0.035, 0.74, main, 0.045);
+      blade.rotation.y = (n * Math.PI * 2) / 3;
     }
   } else if (a === "tv") {
     b(0, 0.23, 0, w, 0.4, d, wood, 0.02);

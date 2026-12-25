@@ -1,5 +1,12 @@
 # Geometry and takeoff changes · v2
 
+# Contextual room and water additions · v3
+
+- Room catalogues filter the shared local product definitions by room context. This is a user-interface association; it is not an assertion that every listed fixture is essential. Room readiness requirements, product ports and dependency validation are not yet implemented.
+- Catalogue water and rainwater items are procedural visual study elements. Segment endpoints on existing Pipe items are joined within a floor and discipline by the earlier network model. Fixtures, tanks and collection components are not yet connected to that graph through typed ports; do not treat a visible route as verified supply or drainage.
+- Preliminary roof collection is calculated as catchment area in m² × user-entered annual rainfall depth in mm × user-entered runoff coefficient × user-entered collection efficiency, yielding litres. No regional rainfall, tank size, infiltration rate, recharge capacity, demand, seasonal distribution or code-compliance inference is supplied. The displayed yield is a theoretical annual collection estimate, not a guaranteed usable volume.
+- Kitchen, bedroom and bathroom fixtures are locally generated procedural geometry with editable catalogue dimensions. They are not manufacturer-specific assets or photoreal product models. Openings from the catalogue must be attached to host walls; the visible cutaway remains a display transform.
+
 - Existing model v1 JSON remains readable. Missing level records default to 3.20 m pitch and 0.20 m slab. Elevation equals the base offset plus the sum of lower pitches. Clear wall and column height uses the current pitch less the next slab, or current slab at the roof. The previous default 3 m quantity is preserved. Slabs, railings, facade trim, presentation landscaping, furnishings and roof finishes have no extra priced line.
 - Plot boundaries are simple straight-edged polygons inside a site rectangle. Room and custom profiles use normalized local vertices. The plan uses the shoelace formula and the API uses Shapely. Areas are gross footprints, including wall zones. Room pairs on the same floor fail validation for intersection area greater than 0.000001 m². Shared edges are valid. Different floors can coincide in plan. An invalid draft may remain locally recoverable. Approval revalidates it.
 - Templates use room bands with different depths, widths and merged zones. All 22 default outlines pass geometry validation. They are concept studies, with possible circulation, parking access, stair, door swing and service issues. Resizing a room does not reconstruct independent walls. Local rule variants still use equal bays and are retained for existing projects and benchmarks.
@@ -27,3 +34,9 @@ These are transparent demo assumptions, without professional validation or regul
 | Ranking | Up to 16 equal-sized swaps on one floor. Translate linked furniture and destination endpoints. Rank unblocked before blocked, then by delay and cost. No global optimum. The stage slider is an element category sequence independent of actual dates. |
 
 Validation references are the executable cases in tests/test_api.py and the independent single-bay arithmetic in BENCHMARK.md. All default rates, states and projects are fictional. ReportLab's built-in font has limited Unicode coverage. Use Latin labels for PDF output.
+
+## Geographic and exterior preview
+
+For sites up to 100 m per axis and latitude within ±85°, use WGS84 prime vertical and meridional curvature radii fixed at the northwest origin. Local X increases east and Y south. Bearings run clockwise from north. No dateline crossing, datum correction, ground slope or survey certification. Field difference subtracts entered area from current planar area. One cent equals 40.468564224 m². CSV resets the origin without moving existing building coordinates. Review containment before approval.
+Default pipe and wire centrelines sit one radius plus 150 and 40 mm respectively below the slab underside. Nonzero explicit rise overrides this display convention. No installation clearance or slope certification. Pitched roofs, planters, entry steps and surroundings are illustrative, can cross boundaries and are excluded from quantities and collision checks.
+Plan placement snaps missed opening clicks to the nearest visible wall within approximately 150 mm. Host containment and overlap validation still apply.

@@ -140,6 +140,32 @@ input[hidden] {
 .shelf h3 {
   margin: 8px 0 14px;
 }
+.shelf .context-note {
+  padding: 9px 10px;
+  border-left: 3px solid var(--green);
+  background: var(--soft);
+  line-height: 1.45;
+}
+.shelf .readiness {
+  display: grid;
+  gap: 8px;
+  padding: 11px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--soft) 42%, var(--paper));
+}
+.shelf .readiness p,
+.shelf .readiness small {
+  margin: 0;
+  line-height: 1.4;
+}
+.shelf .readiness label {
+  font-size: 11px;
+}
+.shelf .readiness input {
+  width: 100%;
+}
 .shelf .option {
   width: 100%;
 }

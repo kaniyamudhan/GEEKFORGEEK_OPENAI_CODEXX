@@ -25,6 +25,12 @@ Record locally using the instructions below. No video is bundled.
 
 # Demonstration and submission
 
+## SAYO 3.0 room-first slice
+
+Open a project in Plan mode. The left dock now groups Kitchen, Bedroom, Bathroom, Living, Water, Rainwater, Drainage and Electrical products. Selecting a room on the canvas opens a contextual room kit; selecting a service category switches to its components. Choose Rainwater to enter catchment area and rainfall assumptions and review the preliminary annual collection estimate. Select a route product to enter drawing mode and draw it as a plan segment. The route graph currently models same-floor service-segment endpoints only; visible fixtures and tanks are not yet typed graph ports.
+
+The collection estimate uses the values shown in the panel, initially 100 m², 800 mm, 0.80 runoff coefficient and 0.90 efficiency. Those are editable demonstration defaults, not location data. Catalogue meshes are original procedural models and should be presented as editable study geometry, not as photoreal manufacturer assets or approved installation plans.
+
 **Problem.** Moving a kitchen after installation can look cheaper on a new drawing. A homeowner needs to see the work already paid for, the service conflicts and the rework behind that change.
 
 **Submission description.** SAYO is a local construction change-review studio. One editable model feeds 2D, 3D, quantity calculations and candidate revisions. A deterministic search compares kitchen locations against installed elements, highlights column crossings and estimates a preliminary change allowance. Owners review a candidate before saving a new revision and PDF. The demo runs without a hosted database or inference account.
@@ -48,3 +54,8 @@ Use the same first 40 seconds. At 0:40–1:30 create a project, open the inspect
 ## Recording
 
 Use scripts/seed-demo.sh and scripts/start.sh --demo after stopping the regular server. Keep access.txt, the terminal and passwords off screen. Alternatively use Try demo for a direct start. Record a browser window at 1440 × 900 or higher, use OBS Studio if already available, disable notifications and rehearse with a fresh project. Capture a clean second take for the PDF. Evidence screenshots live under evidence/ as home.png, studio.png, three.png, impact.png and mobile.png. The sample PDF is evidence/report.pdf. Traces under evidence/results are private. No video has been recorded.
+
+## 4.0 preview · fictional courtyard
+
+Open Try demo. Expand Design → Land and enter 80,13 as a fictional anchor, source “Training example” and 176 m² as a simulated field reading. Apply survey and compare the difference. Export the private polygon. For a separate blank project try CSV rows 80,13 / 80.00012,13 / 80.00012,12.99985 / 80,12.99985 on separate lines. Review changes before saving.
+Choose Split to select across views, then 3D → Exterior. Compare Clay, Slate and Flat, orbit to the entry and toggle lighting. Use Exploded and Walk as described above. The duplex is an existing template. No ownership, site verification or generated structural design is implied.

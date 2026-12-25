@@ -120,3 +120,12 @@ test("product recommendations fit around a door and keep existing assets", () =>
   ).toBeTruthy();
   expect(m.items.length).toBe(2);
 });
+
+import {projection} from "../apps/web/Survey";
+import {wings} from "../apps/web/exterior";
+test("survey offsets and rectangular roof merging",()=>{
+ const p=projection(80,0);
+ expect(p.local([80.0001,-.0001])[0]).toBeCloseTo(11.13195,4);
+ expect(p.local(p.world([10,14]))[1]).toBeCloseTo(14,7);
+ expect(wings([0,4].map(x=>({kind:"Room",x,y:0,w:4,h:3} as import("../apps/web/model").Item)))).toEqual([{x:0,y:0,w:8,h:3}]);
+});

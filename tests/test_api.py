@@ -289,3 +289,18 @@ def test_floor_sizing_and_protection():
     n = m.model_copy(deep=True)
     n.items[0].name = "Modified"
     assert impact(m, n)["blocked"]
+
+
+def test_survey_survives_local_corrections():
+    from apps.api.engine import Model
+    from pydantic import ValidationError
+    import pytest
+
+    survey = dict(lon=80, lat=13, measured=98, source="Example",
+                  original=[(80,13),(80.0001,13),(80.0001,12.9999),(80,12.9999)])
+    model = Model(width=12, depth=12, items=[], survey=survey)
+    model.boundary = [(0,0),(11,0),(10,10),(0,10)]
+    saved = Model.model_validate_json(model.model_dump_json())
+    assert saved.survey.original == survey["original"]
+    with pytest.raises(ValidationError):
+        Model(width=12, depth=12, items=[], survey={**survey, "lat":91})
