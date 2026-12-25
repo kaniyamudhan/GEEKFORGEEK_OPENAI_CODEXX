@@ -1,19 +1,38 @@
 # SAYO · Land to Living
 
-**What does it cost to move a kitchen after the plumbing is in?**
+**Walk through a home. Move the kitchen. See what has to be redone.**
 
-SAYO helps homeowners and engineers try a design change, see what it affects and decide whether to approve it. One editable house model connects the floor plan, 3D walkthrough, service routes, material quantities and revision report.
-
-[![Verify SAYO](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/actions/workflows/verify.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-13675f)](LICENSE)
+SAYO connects the house a family can explore with the work a contractor has already completed. In one test case, a kitchen swap that looks **₹509 cheaper** on paper actually **adds ₹1,371 and two days** to the preliminary estimate.
 
 **[Download the challenge ZIP](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/archive/refs/tags/sayo-4-challenge.zip)** · [Setup](#run-sayo) · [Three-minute demo](#three-minute-demo) · [Challenge evidence](docs/CHALLENGE.md) · [Passing release run](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/actions/runs/51740620402)
 
-![SAYO split workspace showing the same L-shaped duplex as a dimensioned floor plan and furnished 3D cutaway](docs/split.png)
+## Inside the courtyard duplex
 
-*Build with Codex One-Month Challenge · Solo project by KANIYAMUDHAN Y · 4.0 preview*
+| 01 · See the finished exterior | 02 · Walk into the living room |
+|---|---|
+| [![Two-storey courtyard duplex with a clay roof, covered entrance and window planters](docs/exterior.png)](docs/exterior.png) | [![First-person living room view with an open door, active TV, mini-map and interaction prompts](docs/walk.png)](docs/walk.png) |
+| **03 · Inspect the kitchen counter** | **04 · Check the bedroom layout** |
+| [![Kitchen sink, hob and cabinets viewed from inside the room](docs/counter.png)](docs/counter.png) | [![Bedroom view showing the space between the bed and door](docs/bedroom.png)](docs/bedroom.png) |
+| **05 · Sit on the sofa** | **06 · Climb to the first floor** |
+| [![Seated view across the coffee table toward the television and closed doors](docs/seated.png)](docs/seated.png) | [![View from the foot of the oak stair up to the first-floor landing](docs/staircase.png)](docs/staircase.png) |
 
-## The decision that makes SAYO different
+These are browser captures of one editable demo home. Select an image to enlarge it. To try it yourself, open **Try demo → Walk** after [setup](#run-sayo). Move with **WASD**, drag to look around and press **E** for the nearby action. Choose **Teleport to room → Ground · Oak stair** and hold **W** to go upstairs.
+
+*The roof, entrance details and landscape are illustrative and excluded from the bill of quantities.*
+
+## What does SAYO add to a house tour?
+
+A walkthrough answers **“Will this layout work for us?”** Once construction starts, the family has a second question. **“Can we still afford to change it?”** SAYO uses the same room and service records for both decisions.
+
+| Who is looking? | What they can check |
+|---|---|
+| Homeowner | Compare the plan with the space at eye level. Open a door, sit down and check the view. |
+| Designer | Inspect the same rooms in 2D and 3D. Locate overlapping rooms and see when a proposed pipe crosses a protected column. |
+| Site engineer | Compare new quantities with completed work and procured items. Show the owner the extra cost and time before saving a revision. |
+
+![Synchronized floor plan and furnished cutaway of the courtyard duplex](docs/split.png)
+
+## The kitchen move that reverses the estimate
 
 A new drawing can show a shorter pipe. The homeowner has already paid for the longer one. **SAYO keeps the construction status of the old design in the calculation.**
 
@@ -32,6 +51,28 @@ The same comparison flags a service crossing at a protected column for the **Poo
 ![Marina House impact inspector ranking eight kitchen destinations with Living selected and the preliminary change displayed](docs/impact.png)
 
 These figures use fictional construction states and illustrative rates. They show how the calculation works. Actual costs, timing and safe routing require qualified review. [Calculation assumptions](ENGINEERING_ASSUMPTIONS.md) · [Review logic](apps/api/engine.py) · [Browser test](tests/app.spec.ts)
+
+## From survey to construction review
+
+| Start with a survey | Furnish a room |
+|---|---|
+| [![Survey boundary and field area comparison](docs/survey.png)](docs/survey.png) | [![Kitchen catalogue beside the editable plan](docs/kitchen.png)](docs/kitchen.png) |
+| **Design → Land** compares the original survey with the draft boundary. Inspect bearings and export GeoJSON. | **Plan → Kitchen** groups cabinets, sinks, taps and openings. Place products and edit their dimensions. |
+| **Find a drafting error** | **Inspect services through walls** |
+| [![Two overlapping bedrooms highlighted in red with an area warning and controls to locate either room](docs/overlap.png)](docs/overlap.png) | [![Transparent walls exposing the proposed water and power routes in X-ray view](docs/xray.png)](docs/xray.png) |
+| The overlap check names both bedrooms, measures the intersection and offers **Locate** and **Undo**. | **3D → X-ray** makes walls transparent. Toggle Water and Power to trace proposed runs. |
+
+### Separate the storeys
+
+![Exploded duplex with the ground and first floor separated and both elevations labelled](docs/exploded.png)
+
+**3D → Exploded** lets a reviewer inspect rooms floor by floor. Adjusting the gap changes only the display. The saved floor elevations stay fixed.
+
+### Try changing one assumption
+
+Open **Plan → Rainwater**. The example starts with 100 m² of catchment, 800 mm of rain, a runoff coefficient of 0.80 and collection efficiency of 0.90. The result is **57,600 litres per year**. Halve the rainfall to 400 mm and the estimate falls to **28,800 litres**. These are editable examples, independent of local weather records.
+
+![Rainwater catalogue and annual collection calculation beside the floor plan](docs/rainwater.png)
 
 ## Run SAYO
 
@@ -67,10 +108,6 @@ If the page does not open, check [server health](http://127.0.0.1:8173/api/v1/he
 3. Switch to **Exploded**. Adjust the gap to separate the storeys without altering the saved elevations.
 4. Choose **Walk**. Drag to look, move with WASD, open a door and sit on the sofa. Return to **Plan**.
 
-![Courtyard duplex exterior with a tiled hip roof, covered entrance and planted window surrounds](docs/exterior.png)
-
-*The roof, entry details and landscape are illustrative and excluded from the bill of quantities.*
-
 ### 2. Reproduce the kitchen comparison · next two minutes
 
 The courtyard duplex and the cost example use **different layouts**. Use a fresh project for the figures above.
@@ -83,23 +120,14 @@ The courtyard duplex and the cost example use **different layouts**. Use a fresh
 
 Approval records the owner's choice. All designs and estimates remain preliminary. [Extended demo guide](DEMO_GUIDE.md)
 
-## Feature gallery
+## Build with Codex · One-Month Challenge
 
-Select any screenshot for the full-size browser capture.
+**Solo project by KANIYAMUDHAN Y** · 4.0 preview · [Eight lifecycle stages and judging criteria](docs/CHALLENGE.md)
 
-| Survey and site | Room-specific products |
-|---|---|
-| [![Survey boundary and field area comparison](docs/survey.png)](docs/survey.png) | [![Kitchen catalogue beside the editable plan](docs/kitchen.png)](docs/kitchen.png) |
-| **Design → Land** accepts longitude and latitude pairs. Compare the original boundary with the draft, inspect bearings and export private GeoJSON. | **Plan → Kitchen** groups cabinets, sinks, taps and openings. Place products and edit their dimensions in the inspector. |
-| **Multi-storey inspection** | **First-person walkthrough** |
-| [![Exploded two-storey building with floor elevations](docs/exploded.png)](docs/exploded.png) | [![Living room walkthrough with door, seat, lamp and television controls](docs/walk.png)](docs/walk.png) |
-| **3D → Exploded** separates floors visually. Use **X-ray** to inspect proposed service routes. | **Walk** uses the same rooms and furniture. Use the mini-map or teleport to the stair to explore another floor. |
+[![Verify SAYO](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kaniyamudhan/GEEKFORGEEK_OPENAI_CODEXX/actions/workflows/verify.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-13675f)](LICENSE)
 
-### Try changing one assumption
-
-Open **Plan → Rainwater**. The example starts with 100 m² of catchment, 800 mm of rain, a runoff coefficient of 0.80 and collection efficiency of 0.90. The result is **57,600 litres per year**. Halve the rainfall to 400 mm and the estimate falls to **28,800 litres**. These are editable examples, independent of local weather records.
-
-![Rainwater catalogue and annual collection calculation beside the floor plan](docs/rainwater.png)
+The [judging guide](docs/CHALLENGE.md#reproduce-the-decision-in-under-a-minute) includes a short script that reproduces the kitchen comparison from the calculation engine. It runs locally without opening the browser.
 
 ## How it works
 
